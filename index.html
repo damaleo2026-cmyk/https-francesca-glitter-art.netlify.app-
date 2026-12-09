@@ -1,0 +1,176 @@
+
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Francesca Glitter Art</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf9f8;color:#29252b;font-family:Georgia,serif}
+header{text-align:center;background:white;padding:25px}
+h1{font-weight:normal;color:#604b5b}
+nav{padding:15px;text-align:center;background:#eadde2}
+nav a{margin:10px;color:#604b5b;text-decoration:none}
+.hero{text-align:center;padding:55px 15px;background:#f1eaee}
+.hero p{line-height:1.7}
+section{padding:35px 18px;max-width:1100px;margin:auto}
+h2{text-align:center;font-weight:normal;color:#604b5b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.card{background:white;padding:12px;border:1px solid #eee}
+.card img{width:100%;height:230px;object-fit:cover}
+.card p{text-align:center}
+button{background:#604b5b;color:white;border:0;padding:12px 18px;border-radius:4px}
+input{padding:12px;max-width:100%;margin:8px}
+#admin{background:#f1eaee;padding:20px;text-align:center}
+#loginArea,#uploadArea{margin:12px auto}
+footer{text-align:center;padding:25px;background:#29252b;color:white}
+</style>
+</head>
+<body>
+<header>
+<h1>Francesca Glitter Art</h1>
+<p>HANDMADE · CREAZIONI PERSONALIZZATE</p>
+</header>
+<nav>
+<a href="#creazioni">Le creazioni</a>
+<a href="#chi">Chi sono</a>
+<a href="#admin">Area riservata</a>
+</nav>
+<div class="hero">
+<h1>Un tocco di luce, creato a mano.</h1>
+<p>Decorazioni personalizzate, perline, strass e glitter.<br>Ogni creazione nasce con passione.</p>
+</div>
+<section id="creazioni">
+<h2>Le nostre creazioni</h2>
+<div id="gallery" class="grid">
+<p>Caricamento fotografie...</p>
+</div>
+</section>
+<section id="chi">
+<h2>Benvenuti nel mio mondo creativo</h2>
+<p style="text-align:center;line-height:1.8">Creo decorazioni e oggetti personalizzati con passione, cura e amore per i dettagli. Ogni creazione è unica e fatta a mano.</p>
+</section>
+<section id="admin">
+<h2>Area riservata</h2>
+<div id="loginArea">
+<p>Accesso riservato a Francesca e amministratore.</p>
+<input id="password" type="password" placeholder="Inserisci la password">
+<br>
+<button onclick="login()">Accedi</button>
+<p id="loginMessage"></p>
+</div>
+<div id="uploadArea" hidden>
+<p>Seleziona le fotografie da pubblicare sul sito.</p>
+<input id="photos" type="file" accept="image/*" multiple>
+<br>
+<button onclick="uploadPhotos()">Carica fotografie</button>
+<button onclick="logout()">Esci</button>
+<p id="uploadMessage"></p>
+</div>
+</section>
+<footer>© Francesca Glitter Art · Creazioni artigianali personalizzate</footer>
+<script>
+const cloudName="qboeanyu";
+const gallery=document.getElementById("gallery");
+
+async function loadGallery(){
+ try{
+  const response=await fetch("/.netlify/functions/gallery");
+  if(!response.ok) throw new Error();
+  const data=await response.json();
+  gallery.innerHTML="";
+  if(!data.photos || !data.photos.length){
+   gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";
+   return;
+  }
+  data.photos.forEach(photo=>{
+   const card=document.createElement("div");
+   card.className="card";
+   const img=document.createElement("img");
+   img.src=photo.url;
+   img.alt="Creazione Francesca Glitter Art";
+   const caption=document.createElement("p");
+   caption.textContent="Francesca Glitter Art";
+   card.append(img,caption);
+   gallery.appendChild(card);
+  });
+ }catch(e){
+  gallery.innerHTML="<p>Fotografie momentaneamente non disponibili.</p>";
+ }
+}
+
+async function login(){
+ const password=document.getElementById("password").value;
+ const message=document.getElementById("loginMessage");
+ message.textContent="Verifica in corso...";
+ try{
+  const response=await fetch("/.netlify/functions/login",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({password})
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Password non corretta");
+  sessionStorage.setItem("gallery_token",data.token);
+  showUpload();
+  message.textContent="";
+ }catch(e){
+  message.textContent=e.message;
+ }
+}
+
+function showUpload(){
+ document.getElementById("loginArea").hidden=true;
+ document.getElementById("uploadArea").hidden=false;
+}
+
+function logout(){
+ sessionStorage.removeItem("gallery_token");
+ document.getElementById("loginArea").hidden=false;
+ document.getElementById("uploadArea").hidden=true;
+ document.getElementById("password").value="";
+}
+
+async function uploadPhotos(){
+ const files=document.getElementById("photos").files;
+ const message=document.getElementById("uploadMessage");
+ const token=sessionStorage.getItem("gallery_token");
+ if(!files.length){message.textContent="Seleziona prima le fotografie.";return;}
+ message.textContent="Caricamento in corso...";
+ try{
+  for(const file of files){
+   const signed=await fetch("/.netlify/functions/sign-upload",{
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     "Authorization":"Bearer "+token
+    },
+    body:JSON.stringify({timestamp:Math.floor(Date.now()/1000)})
+   });
+   const signature=await signed.json();
+   if(!signed.ok) throw new Error(signature.error||"Accesso scaduto");
+   const form=new FormData();
+   form.append("file",file);
+   form.append("api_key",signature.apiKey);
+   form.append("timestamp",signature.timestamp);
+   form.append("folder",signature.folder);
+   form.append("signature",signature.signature);
+   const result=await fetch("https://api.cloudinary.com/v1_1/"+cloudName+"/image/upload",{
+    method:"POST",body:form
+   });
+   if(!result.ok) throw new Error("Errore durante il caricamento");
+  }
+  message.textContent="Fotografie caricate!";
+  document.getElementById("photos").value="";
+  await loadGallery();
+ }catch(e){
+  message.textContent=e.message;
+ }
+}
+
+if(sessionStorage.getItem("gallery_token")) showUpload();
+loadGallery();
+</script>
+</body>
+</html>
