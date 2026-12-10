@@ -1,1 +1,1 @@
-# https-francesca-glitter-art.netlify.app-
+Aggiornamento configurazione Francesca Glitter Art
