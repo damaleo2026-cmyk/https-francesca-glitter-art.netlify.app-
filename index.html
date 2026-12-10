@@ -76,7 +76,7 @@ const gallery=document.getElementById("gallery");
 
 async function loadGallery(){
  try{
-  const response=await fetch("/.netlify/functions/gallery");
+  const response=await fetch("/api/gallery");
   if(!response.ok) throw new Error();
   const data=await response.json();
   gallery.innerHTML="";
@@ -105,7 +105,7 @@ async function login(){
  const message=document.getElementById("loginMessage");
  message.textContent="Verifica in corso...";
  try{
-  const response=await fetch("/.netlify/functions/login",{
+  const response=await fetch("/api/login",{
    method:"POST",
    headers:{"Content-Type":"application/json"},
    body:JSON.stringify({password})
@@ -140,7 +140,7 @@ async function uploadPhotos(){
  message.textContent="Caricamento in corso...";
  try{
   for(const file of files){
-   const signed=await fetch("/.netlify/functions/sign-upload",{
+   const signed=await fetch("/api/sign-upload",{
     method:"POST",
     headers:{
      "Content-Type":"application/json",
