@@ -16,7 +16,19 @@ export async function onRequestGet({ env }) {
         max_results: 100
       })
     });
-    if (!response.ok) throw new Error("Errore nel recupero delle fotografie");
+    if (!response.ok) {
+      const body = await response.text();
+      let detail = body.slice(0, 300);
+      try {
+        const parsed = JSON.parse(body);
+        detail = parsed.error?.message || parsed.message || detail;
+      } catch {}
+      return Response.json({
+        error: "Cloudinary ha risposto con errore",
+        status: response.status,
+        detail
+      }, { status: 502 });
+    }
     const data = await response.json();
     return Response.json({
       photos: (data.resources || []).map(photo => ({
@@ -25,7 +37,7 @@ export async function onRequestGet({ env }) {
         date: photo.created_at
       }))
     }, { headers: { "Cache-Control": "no-cache" } });
-  } catch (error) {
-    return Response.json({ error: error.message || "Errore galleria" }, { status: 500 });
+  } catch {
+    return Response.json({ error: "Errore di collegamento a Cloudinary" }, { status: 500 });
   }
 }
