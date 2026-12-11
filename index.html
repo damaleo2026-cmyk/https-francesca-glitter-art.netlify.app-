@@ -36,10 +36,31 @@ nav a{display:inline-block;margin:6px 10px;color:#604b5b;text-decoration:none;fo
 .hero p{line-height:1.7}
 section{padding:35px 18px;max-width:1100px;margin:auto}
 h2{text-align:center;font-weight:normal;color:#604b5b}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
-.card{background:white;padding:12px;border:1px solid #eee}
-.card img{width:100%;height:230px;object-fit:cover}
-.card p{text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.card{background:#fff;padding:12px;border:1px solid #eee8ec;box-shadow:0 5px 18px rgba(65,45,58,.045);border-radius:5px;text-align:center}
+.photo-open{display:block;width:100%;padding:0;background:#f7f3f5;border:0;border-radius:3px;overflow:hidden;cursor:zoom-in}
+.photo-frame{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:4/5;background:linear-gradient(145deg,#faf7f8,#f0e9ed);overflow:hidden}
+.photo-frame img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .25s ease}
+#gallery.fit-cover .photo-frame img{object-fit:cover}
+.card p{text-align:center;color:#6b5965;font-size:14px;margin:12px 0 5px}
+.gallery-tools{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:0 auto 22px}
+.gallery-tools span{font:12px Arial,sans-serif;color:#796b75}
+.gallery-tools button{font:12px Arial,sans-serif;padding:9px 15px;border:1px solid #cbbac4;background:#fff;color:#604b5b;cursor:pointer}
+.gallery-tools button[aria-pressed="true"]{background:#604b5b;color:#fff;border-color:#604b5b}
+.card .delete-photo{margin:8px 0 2px;background:#806777;font-size:12px;cursor:pointer}
+.photo-lightbox{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(22,17,22,.94)}
+.photo-lightbox[hidden]{display:none}
+.lightbox-panel{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(100%,1100px);height:100%;gap:12px}
+.lightbox-image-wrap{display:flex;align-items:center;justify-content:center;min-height:0;flex:1;width:100%;overflow:auto}
+.lightbox-image{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transform-origin:center center;transition:transform .15s ease}
+.lightbox-caption{color:#fff;font:14px Arial,sans-serif;text-align:center}
+.lightbox-controls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.lightbox-controls button{min-width:42px;padding:10px 13px;background:#fff;color:#604b5b;font:13px Arial,sans-serif;cursor:pointer}
+.lightbox-close{position:absolute;right:0;top:0;font-size:24px!important;z-index:2}
+.lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);font-size:23px!important;z-index:2}
+.lightbox-prev{left:0}.lightbox-next{right:0}
+body.lightbox-open{overflow:hidden}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:7px}.photo-lightbox{padding:10px}.lightbox-nav{top:auto;bottom:62px;transform:none}.lightbox-prev{left:8px}.lightbox-next{right:8px}}
 button{background:#604b5b;color:white;border:0;padding:12px 18px;border-radius:4px}
 input{padding:12px;max-width:100%;margin:8px}
 #admin{background:#f1eaee;padding:20px;text-align:center}
@@ -65,6 +86,11 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 </div>
 <section id="creazioni">
 <h2>Le nostre creazioni</h2>
+<div class="gallery-tools" aria-label="Adattamento fotografie">
+<span>Visualizzazione:</span>
+<button type="button" id="fitContain" aria-pressed="true">Adatta senza tagliare</button>
+<button type="button" id="fitCover" aria-pressed="false">Riempi riquadro</button>
+</div>
 <div id="gallery" class="grid">
 <p>Caricamento fotografie...</p>
 </div>
@@ -96,33 +122,128 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 <p id="uploadMessage"></p>
 </div>
 </section>
+<div id="photoLightbox" class="photo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ingrandita">
+ <div class="lightbox-panel">
+  <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Chiudi">×</button>
+  <button type="button" class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="Foto precedente">‹</button>
+  <div class="lightbox-image-wrap"><img id="lightboxImage" class="lightbox-image" alt="Creazione Francesca Glitter Art ingrandita"></div>
+  <button type="button" class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Foto successiva">›</button>
+  <div id="lightboxCaption" class="lightbox-caption"></div>
+  <div class="lightbox-controls">
+   <button type="button" id="zoomOut" aria-label="Riduci ingrandimento">−</button>
+   <button type="button" id="zoomReset">Adatta allo schermo</button>
+   <button type="button" id="zoomIn" aria-label="Aumenta ingrandimento">+</button>
+  </div>
+ </div>
+</div>
 <footer>© Francesca Glitter Art · Creazioni artigianali personalizzate</footer>
 <script>
 const cloudName="qboeanyu";
 const gallery=document.getElementById("gallery");
+let galleryPhotos=[];
+let currentPhotoIndex=0;
+let zoomLevel=1;
+const lightbox=document.getElementById("photoLightbox");
+const lightboxImage=document.getElementById("lightboxImage");
+const lightboxCaption=document.getElementById("lightboxCaption");
+
+function thumbnailUrl(originalUrl){
+ return originalUrl.includes("/upload/")
+  ? originalUrl.replace("/upload/","/upload/f_auto,q_auto,w_900,c_limit/")
+  : originalUrl;
+}
+
+function setGalleryFit(mode){
+ const cover=mode==="cover";
+ gallery.classList.toggle("fit-cover",cover);
+ document.getElementById("fitContain").setAttribute("aria-pressed",String(!cover));
+ document.getElementById("fitCover").setAttribute("aria-pressed",String(cover));
+ try{localStorage.setItem("francesca_gallery_fit",cover?"cover":"contain");}catch(e){}
+}
+
+function applyZoom(){
+ lightboxImage.style.transform="scale("+zoomLevel+")";
+}
+
+function showLightboxPhoto(index){
+ if(!galleryPhotos.length)return;
+ currentPhotoIndex=(index+galleryPhotos.length)%galleryPhotos.length;
+ const photo=galleryPhotos[currentPhotoIndex];
+ lightboxImage.src=photo.url;
+ lightboxImage.alt="Creazione Francesca Glitter Art";
+ lightboxCaption.textContent=(currentPhotoIndex+1)+" di "+galleryPhotos.length+" · Francesca Glitter Art";
+ zoomLevel=1;
+ applyZoom();
+ document.getElementById("lightboxPrev").hidden=galleryPhotos.length<2;
+ document.getElementById("lightboxNext").hidden=galleryPhotos.length<2;
+}
+
+function openLightbox(index){
+ showLightboxPhoto(index);
+ lightbox.hidden=false;
+ document.body.classList.add("lightbox-open");
+ document.getElementById("lightboxClose").focus();
+}
+
+function closeLightbox(){
+ lightbox.hidden=true;
+ document.body.classList.remove("lightbox-open");
+ lightboxImage.removeAttribute("src");
+}
+
+document.getElementById("fitContain").addEventListener("click",()=>setGalleryFit("contain"));
+document.getElementById("fitCover").addEventListener("click",()=>setGalleryFit("cover"));
+document.getElementById("lightboxClose").addEventListener("click",closeLightbox);
+document.getElementById("lightboxPrev").addEventListener("click",()=>showLightboxPhoto(currentPhotoIndex-1));
+document.getElementById("lightboxNext").addEventListener("click",()=>showLightboxPhoto(currentPhotoIndex+1));
+document.getElementById("zoomIn").addEventListener("click",()=>{zoomLevel=Math.min(zoomLevel+.25,4);applyZoom();});
+document.getElementById("zoomOut").addEventListener("click",()=>{zoomLevel=Math.max(zoomLevel-.25,1);applyZoom();});
+document.getElementById("zoomReset").addEventListener("click",()=>{zoomLevel=1;applyZoom();});
+lightbox.addEventListener("click",event=>{if(event.target===lightbox)closeLightbox();});
+document.addEventListener("keydown",event=>{
+ if(lightbox.hidden)return;
+ if(event.key==="Escape")closeLightbox();
+ if(event.key==="ArrowLeft")showLightboxPhoto(currentPhotoIndex-1);
+ if(event.key==="ArrowRight")showLightboxPhoto(currentPhotoIndex+1);
+});
+try{setGalleryFit(localStorage.getItem("francesca_gallery_fit")==="cover"?"cover":"contain");}
+catch(e){setGalleryFit("contain");}
 
 async function loadGallery(){
  try{
   const response=await fetch("/api/gallery");
   if(!response.ok) throw new Error();
   const data=await response.json();
+  galleryPhotos=Array.isArray(data.photos)?data.photos:[];
   gallery.innerHTML="";
-  if(!data.photos || !data.photos.length){
+  if(!galleryPhotos.length){
    gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";
    return;
   }
-  data.photos.forEach(photo=>{
+  galleryPhotos.forEach((photo,index)=>{
    const card=document.createElement("div");
    card.className="card";
+   const open=document.createElement("button");
+   open.type="button";
+   open.className="photo-open";
+   open.setAttribute("aria-label","Ingrandisci la fotografia "+(index+1));
+   open.addEventListener("click",()=>openLightbox(index));
+   const frame=document.createElement("span");
+   frame.className="photo-frame";
    const img=document.createElement("img");
-   img.src=photo.url;
-   img.alt="Creazione Francesca Glitter Art";
+   img.src=thumbnailUrl(photo.url);
+   img.alt="Creazione artigianale Francesca Glitter Art";
+   img.loading="lazy";
+   img.decoding="async";
+   frame.appendChild(img);
+   open.appendChild(frame);
    const caption=document.createElement("p");
    caption.textContent="Francesca Glitter Art";
-   card.append(img,caption);
+   card.append(open,caption);
    if(sessionStorage.getItem("gallery_token")){
     const remove=document.createElement("button");
     remove.type="button";
+    remove.className="delete-photo";
     remove.textContent="Elimina";
     remove.addEventListener("click",()=>deletePhoto(photo.name,remove));
     card.appendChild(remove);
