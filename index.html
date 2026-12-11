@@ -328,6 +328,34 @@ async function deletePhoto(publicId,button){
  }
 }
 
+
+async function savePhotoDescription(publicId,description,button,status,caption){
+ const token=sessionStorage.getItem("gallery_token");
+ button.disabled=true;
+ button.textContent="Salvataggio...";
+ status.textContent="";
+ try{
+  const response=await fetch("/api/update-photo-description",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+   body:JSON.stringify({publicId,description})
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Impossibile salvare la descrizione");
+  const photo=galleryPhotos.find(item=>item.name===publicId);
+  if(photo) photo.description=description.trim();
+  caption.textContent=description.trim()||"Francesca Glitter Art";
+  status.textContent="Descrizione salvata.";
+  button.textContent="Salvata";
+ }catch(error){
+  status.textContent=error.message;
+  button.textContent="Riprova";
+ }finally{
+  button.disabled=false;
+  setTimeout(()=>{if(button.textContent==="Salvata")button.textContent="Salva descrizione";},1800);
+ }
+}
+
 async function uploadPhotos(){
  const files=document.getElementById("photos").files;
  const message=document.getElementById("uploadMessage");
