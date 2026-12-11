@@ -8,11 +8,19 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fbf9f8;color:#29252b;font-family:Georgia,serif}
-header{text-align:center;background:white;padding:25px}
-h1{font-weight:normal;color:#604b5b}
+header{text-align:center;background:#fff;padding:30px 16px 25px;border-bottom:1px solid #eee8ec}
+header h1{font-weight:normal;color:#604b5b;font-size:clamp(30px,6vw,46px);letter-spacing:1px;margin:0 0 9px}
+header p{font:11px Arial,sans-serif;letter-spacing:3px;color:#827580;margin:0}
 nav{padding:15px;text-align:center;background:#eadde2}
-nav a{margin:10px;color:#604b5b;text-decoration:none}
-.hero{text-align:center;padding:55px 15px;background:#f1eaee}
+nav a{display:inline-block;margin:6px 10px;color:#604b5b;text-decoration:none;font:13px Arial,sans-serif}
+.hero{text-align:center;padding:65px 15px;background:linear-gradient(135deg,#f6eff1,#fff 55%,#eee9ed)}
+.hero h1{font-weight:normal;color:#604b5b;font-size:clamp(32px,6vw,48px)}
+.hero .cta{display:inline-block;margin-top:12px;padding:13px 22px;background:#604b5b;color:white;text-decoration:none;border-radius:4px;font:12px Arial,sans-serif;letter-spacing:1px}
+.contact{text-align:center;background:#29252b;color:white;padding:42px 18px;margin-top:20px}
+.contact h2{color:white}
+.contact p{line-height:1.7;color:#eee}
+.contact a{display:inline-block;margin-top:10px;padding:13px 22px;background:white;color:#604b5b;text-decoration:none;border-radius:4px;font:12px Arial,sans-serif;letter-spacing:1px}
+@media(max-width:480px){header{padding:26px 12px}header p{font-size:9px;letter-spacing:2px}nav a{margin:6px}}
 .hero p{line-height:1.7}
 section{padding:35px 18px;max-width:1100px;margin:auto}
 h2{text-align:center;font-weight:normal;color:#604b5b}
@@ -36,10 +44,12 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 <a href="#creazioni">Le creazioni</a>
 <a href="#chi">Chi sono</a>
 <a href="#admin">Area riservata</a>
+<a href="#contatti">WhatsApp</a>
 </nav>
 <div class="hero">
 <h1>Un tocco di luce, creato a mano.</h1>
 <p>Decorazioni personalizzate, perline, strass e glitter.<br>Ogni creazione nasce con passione.</p>
+<a class="cta" href="https://wa.me/393200825440?text=Ciao%20Francesca!%20Vorrei%20informazioni%20su%20una%20tua%20creazione." target="_blank" rel="noopener">CONTATTAMI SU WHATSAPP</a>
 </div>
 <section id="creazioni">
 <h2>Le nostre creazioni</h2>
@@ -50,6 +60,11 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 <section id="chi">
 <h2>Benvenuti nel mio mondo creativo</h2>
 <p style="text-align:center;line-height:1.8">Creo decorazioni e oggetti personalizzati con passione, cura e amore per i dettagli. Ogni creazione è unica e fatta a mano.</p>
+</section>
+<section id="contatti" class="contact">
+<h2>Hai un’idea da realizzare?</h2>
+<p>Scrivimi su WhatsApp per informazioni e richieste personalizzate.<br>+39 320 082 5440</p>
+<a href="https://wa.me/393200825440?text=Ciao%20Francesca!%20Vorrei%20informazioni%20su%20una%20tua%20creazione." target="_blank" rel="noopener">SCRIVI A FRANCESCA SU WHATSAPP</a>
 </section>
 <section id="admin">
 <h2>Area riservata</h2>
