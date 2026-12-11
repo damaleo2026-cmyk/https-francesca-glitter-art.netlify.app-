@@ -86,11 +86,6 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 </div>
 <section id="creazioni">
 <h2>Le nostre creazioni</h2>
-<div class="gallery-tools" aria-label="Adattamento fotografie">
-<span>Visualizzazione:</span>
-<button type="button" id="fitContain" aria-pressed="true">Adatta senza tagliare</button>
-<button type="button" id="fitCover" aria-pressed="false">Riempi riquadro</button>
-</div>
 <div id="gallery" class="grid">
 <p>Caricamento fotografie...</p>
 </div>
@@ -115,6 +110,13 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 </div>
 <div id="uploadArea" hidden>
 <p>Seleziona le fotografie da pubblicare sul sito.</p>
+<p>Impostazioni di visualizzazione delle fotografie:</p>
+<div class="gallery-tools" aria-label="Adattamento fotografie">
+<span>Visualizzazione:</span>
+<button type="button" id="fitContain" aria-pressed="true">Adatta senza tagliare</button>
+<button type="button" id="fitCover" aria-pressed="false">Riempi riquadro</button>
+</div>
+
 <input id="photos" type="file" accept="image/*" multiple>
 <br>
 <button onclick="uploadPhotos()">Carica fotografie</button>
