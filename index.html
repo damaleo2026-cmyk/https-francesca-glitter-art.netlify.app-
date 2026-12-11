@@ -48,6 +48,9 @@ h2{text-align:center;font-weight:normal;color:#604b5b}
 .gallery-tools button{font:12px Arial,sans-serif;padding:9px 15px;border:1px solid #cbbac4;background:#fff;color:#604b5b;cursor:pointer}
 .gallery-tools button[aria-pressed="true"]{background:#604b5b;color:#fff;border-color:#604b5b}
 .card .delete-photo{margin:8px 0 2px;background:#806777;font-size:12px;cursor:pointer}
+.description-editor{display:block;width:100%;min-height:76px;margin:10px 0 6px;padding:10px;border:1px solid #d9cbd3;border-radius:4px;background:#fff;color:#29252b;font:13px Arial,sans-serif;resize:vertical}
+.save-description{font:12px Arial,sans-serif;padding:9px 13px;margin:0 0 5px;cursor:pointer}
+.description-status{display:block;min-height:18px;margin:3px 0;color:#6b5965;font:11px Arial,sans-serif}
 .photo-lightbox{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(22,17,22,.94)}
 .photo-lightbox[hidden]{display:none}
 .lightbox-panel{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(100%,1100px);height:100%;gap:12px}
@@ -173,7 +176,7 @@ function showLightboxPhoto(index){
  const photo=galleryPhotos[currentPhotoIndex];
  lightboxImage.src=photo.url;
  lightboxImage.alt="Creazione Francesca Glitter Art";
- lightboxCaption.textContent=(currentPhotoIndex+1)+" di "+galleryPhotos.length+" · Francesca Glitter Art";
+ lightboxCaption.textContent=photo.description || ((currentPhotoIndex+1)+" di "+galleryPhotos.length+" · Francesca Glitter Art");
  zoomLevel=1;
  applyZoom();
  document.getElementById("lightboxPrev").hidden=galleryPhotos.length<2;
@@ -240,9 +243,23 @@ async function loadGallery(){
    frame.appendChild(img);
    open.appendChild(frame);
    const caption=document.createElement("p");
-   caption.textContent="Francesca Glitter Art";
+   caption.textContent=photo.description || "Francesca Glitter Art";
    card.append(open,caption);
    if(sessionStorage.getItem("gallery_token")){
+    const editor=document.createElement("textarea");
+    editor.className="description-editor";
+    editor.maxLength=1000;
+    editor.placeholder="Aggiungi una descrizione a questo prodotto (facoltativa)";
+    editor.value=photo.description || "";
+    editor.setAttribute("aria-label","Descrizione del prodotto");
+    const save=document.createElement("button");
+    save.type="button";
+    save.className="save-description";
+    save.textContent="Salva descrizione";
+    const status=document.createElement("span");
+    status.className="description-status";
+    save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));
+    card.append(editor,save,status);
     const remove=document.createElement("button");
     remove.type="button";
     remove.className="delete-photo";
