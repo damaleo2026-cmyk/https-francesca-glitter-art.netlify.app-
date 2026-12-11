@@ -34,6 +34,7 @@ export async function onRequestGet({ env }) {
       photos: (data.resources || []).map(photo => ({
         url: photo.secure_url,
         name: photo.public_id,
+        description: photo.context?.custom?.description || photo.context?.description || "",
         date: photo.created_at
       }))
     }, { headers: { "Cache-Control": "no-cache" } });
