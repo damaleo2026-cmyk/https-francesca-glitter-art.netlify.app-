@@ -148,6 +148,7 @@ async function login(){
   if(!response.ok) throw new Error(data.error||"Password non corretta");
   sessionStorage.setItem("gallery_token",data.token);
   showUpload();
+  await loadGallery();
   message.textContent="";
  }catch(e){
   message.textContent=e.message;
