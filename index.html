@@ -120,6 +120,13 @@ async function loadGallery(){
    const caption=document.createElement("p");
    caption.textContent="Francesca Glitter Art";
    card.append(img,caption);
+   if(sessionStorage.getItem("gallery_token")){
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.textContent="Elimina";
+    remove.addEventListener("click",()=>deletePhoto(photo.name,remove));
+    card.appendChild(remove);
+   }
    gallery.appendChild(card);
   });
  }catch(e){
@@ -157,6 +164,27 @@ function logout(){
  document.getElementById("loginArea").hidden=false;
  document.getElementById("uploadArea").hidden=true;
  document.getElementById("password").value="";
+}
+
+async function deletePhoto(publicId,button){
+ if(!confirm("Vuoi eliminare definitivamente questa fotografia?")) return;
+ const token=sessionStorage.getItem("gallery_token");
+ button.disabled=true;
+ button.textContent="Eliminazione...";
+ try{
+  const response=await fetch("/api/delete-photo",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+   body:JSON.stringify({publicId})
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Impossibile eliminare la fotografia");
+  await loadGallery();
+ }catch(error){
+  alert(error.message);
+  button.disabled=false;
+  button.textContent="Elimina";
+ }
 }
 
 async function uploadPhotos(){
