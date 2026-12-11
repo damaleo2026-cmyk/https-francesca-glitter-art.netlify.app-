@@ -47,7 +47,7 @@ h2{text-align:center;font-weight:normal;color:#604b5b}
 .photo-frame{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:4/5;background:linear-gradient(145deg,#faf7f8,#f0e9ed);overflow:hidden}
 .photo-frame img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .25s ease}
 #gallery.fit-cover .photo-frame img{object-fit:cover}
-.card p{text-align:center;color:#6b5965;font-size:14px;margin:12px 0 5px}
+.card p.card-description{text-align:center;color:#6b5965;font-size:14px;line-height:1.55;margin:12px 4px 5px;white-space:pre-wrap;overflow-wrap:anywhere}.card p.card-description[hidden]{display:none}
 .gallery-tools{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:0 auto 22px}
 .gallery-tools span{font:12px Arial,sans-serif;color:#796b75}
 .gallery-tools button{font:12px Arial,sans-serif;padding:9px 15px;border:1px solid #cbbac4;background:#fff;color:#604b5b;cursor:pointer}
@@ -249,7 +249,9 @@ async function loadGallery(){
    frame.appendChild(img);
    open.appendChild(frame);
    const caption=document.createElement("p");
-   caption.textContent=photo.description || "Francesca Glitter Art";
+   caption.className="card-description";
+   caption.textContent=photo.description || "";
+   caption.hidden=!photo.description;
    card.append(open,caption);
    if(sessionStorage.getItem("gallery_token")){
     const editor=document.createElement("textarea");
@@ -350,7 +352,8 @@ async function savePhotoDescription(publicId,description,button,status,caption){
   if(!response.ok) throw new Error(data.error||"Impossibile salvare la descrizione");
   const photo=galleryPhotos.find(item=>item.name===publicId);
   if(photo) photo.description=description.trim();
-  caption.textContent=description.trim()||"Francesca Glitter Art";
+  caption.textContent=description.trim();
+  caption.hidden=!description.trim();
   status.textContent="Descrizione salvata.";
   button.textContent="Salvata";
  }catch(error){
