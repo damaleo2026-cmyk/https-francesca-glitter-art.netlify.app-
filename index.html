@@ -287,7 +287,7 @@ function refreshCategoryControls(){
  managed.forEach(category=>{
   const row=document.createElement("div");row.className="category-row";
   const label=document.createElement("span");label.textContent=category;
-  const rename=document.createElement("button");rename.type="button";rename.textContent="Rinomina";rename.addEventListener("click",()=>renameCategory(category));
+  const rename=document.createElement("button");rename.type="button";rename.textContent="Rinomina / unisci";rename.addEventListener("click",()=>renameCategory(category));
   row.append(label,rename);list.appendChild(row);
  });
  if(!managed.length){const p=document.createElement("p");p.className="category-note";p.textContent="Le categorie compariranno qui quando caricherai le prime fotografie.";list.appendChild(p);}
@@ -397,14 +397,41 @@ async function createAndAssignPhotoCategory(publicId,value,button,input){
  finally{button.disabled=false;button.textContent="Crea e assegna";}
 }
 async function renameCategory(oldName){
- const newName=prompt("Nuovo nome per la categoria “"+oldName+"”:",oldName);if(newName===null)return;
- const clean=newName.trim();if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");return;}
+ const categories=getCategories().filter(name=>name!=="Senza categoria");
+ const choices=categories.filter(name=>name!==oldName);
+ const promptText="Scrivi il nuovo nome. Per unire questa categoria a una già esistente, inserisci esattamente il nome della categoria di destinazione.\\n\\nCategorie esistenti: "+(choices.join(", ")||"nessuna");
+ const newName=prompt(promptText,oldName);
+ if(newName===null)return;
+ const clean=newName.trim().replace(/\\s+/g," ");
+ if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");return;}
  if(clean===oldName)return;
- if(galleryPhotos.some(p=>(p.category||"").trim()===clean)){alert("Esiste già una categoria con questo nome. Scegli un nome diverso.");return;}
+ const target=categories.find(name=>name.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it")&&name!==oldName);
+ const destination=target||clean;
  const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===oldName);
- if(!confirm("Confermi di rinominare “"+oldName+"” in “"+clean+"” per "+photos.length+" fotografie? Nessuna fotografia verrà eliminata."))return;
- try{for(const photo of photos)await categoryRequest(photo.name,clean);await loadGallery();}
- catch(e){alert("La rinomina potrebbe essere rimasta parziale. Nessuna fotografia è stata eliminata. Ricarica la pagina e controlla le categorie: "+e.message);}
+ if(!photos.length){alert("Questa categoria non contiene fotografie.");return;}
+ const action=target?"unire":"rinominare";
+ const question=target
+  ?"Confermi di unire “"+oldName+"” in “"+destination+"” per "+photos.length+" fotografie? Le fotografie resteranno online e non verranno eliminate."
+  :"Confermi di rinominare “"+oldName+"” in “"+destination+"” per "+photos.length+" fotografie? Le fotografie resteranno online e non verranno eliminate.";
+ if(!confirm(question))return;
+ const buttons=[...document.querySelectorAll("#categoryList button")];
+ buttons.forEach(button=>button.disabled=true);
+ let completed=0;
+ try{
+  for(const photo of photos){
+   await categoryRequest(photo.name,destination);
+   completed++;
+  }
+  await loadGallery();
+  alert(target
+   ?"Unione completata: "+completed+" fotografie sono ora nella categoria “"+destination+"”."
+   :"Categoria rinominata: "+completed+" fotografie sono state aggiornate.");
+ }catch(e){
+  await loadGallery();
+  alert("Operazione interrotta dopo "+completed+" di "+photos.length+" fotografie. Nessuna fotografia è stata eliminata. Le modifiche già confermate sono rimaste salvate. Riprova per completare l'unione. Dettaglio: "+e.message);
+ }finally{
+  buttons.forEach(button=>button.disabled=false);
+ }
 }
 
 async function login(){
