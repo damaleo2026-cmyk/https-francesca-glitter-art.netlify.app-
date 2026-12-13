@@ -399,17 +399,16 @@ async function createAndAssignPhotoCategory(publicId,value,button,input){
 async function renameCategory(oldName){
  const categories=getCategories().filter(name=>name!=="Senza categoria");
  const choices=categories.filter(name=>name!==oldName);
- const promptText="Scrivi il nuovo nome. Per unire questa categoria a una già esistente, inserisci esattamente il nome della categoria di destinazione.\\n\\nCategorie esistenti: "+(choices.join(", ")||"nessuna");
+ const promptText="Scrivi il nuovo nome. Per unire questa categoria a una già esistente, inserisci esattamente il nome della categoria di destinazione.\n\nCategorie esistenti: "+(choices.join(", ")||"nessuna");
  const newName=prompt(promptText,oldName);
  if(newName===null)return;
- const clean=newName.trim().replace(/\\s+/g," ");
+ const clean=newName.trim().replace(/\s+/g," ");
  if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");return;}
  if(clean===oldName)return;
  const target=categories.find(name=>name.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it")&&name!==oldName);
  const destination=target||clean;
  const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===oldName);
  if(!photos.length){alert("Questa categoria non contiene fotografie.");return;}
- const action=target?"unire":"rinominare";
  const question=target
   ?"Confermi di unire “"+oldName+"” in “"+destination+"” per "+photos.length+" fotografie? Le fotografie resteranno online e non verranno eliminate."
   :"Confermi di rinominare “"+oldName+"” in “"+destination+"” per "+photos.length+" fotografie? Le fotografie resteranno online e non verranno eliminate.";
