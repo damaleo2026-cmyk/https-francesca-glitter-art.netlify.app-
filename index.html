@@ -527,9 +527,12 @@ const newCategoryInput=document.getElementById("newCategory");
 newCategoryInput.addEventListener("input",function(){
  const select=document.getElementById("uploadCategory");
  const name=this.value.trim();
- const temporaryOptions=Array.from(select.options).filter(option=>option.dataset.temporaryCategory==="true");
+ // Rimuove sempre le opzioni provvisorie create durante la digitazione precedente.
+ // In questo modo nel menu resta soltanto il nome completo attualmente scritto.
+ Array.from(select.options)
+  .filter(option=>option.dataset.temporaryCategory==="true")
+  .forEach(option=>option.remove());
  if(!name){
-  temporaryOptions.forEach(option=>option.remove());
   if(!Array.from(select.options).some(option=>option.value===select.value))select.value="Senza categoria";
   return;
  }
