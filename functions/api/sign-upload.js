@@ -34,8 +34,14 @@ export async function onRequestPost({ request, env }) {
     if (mismatch !== 0) return Response.json({ error: "Accesso non autorizzato" }, { status: 401 });
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = "francesca_glitter";
-    const signature = await digest("SHA-1", `folder=${folder}&timestamp=${timestamp}${apiSecret}`);
-    return Response.json({ signature, timestamp, folder, apiKey });
+    const requestedCategory = typeof (await request.clone().json().catch(() => ({}))).category === "string"
+      ? (await request.clone().json().catch(() => ({}))).category.trim()
+      : "";
+    if (requestedCategory.length > 50) return Response.json({ error: "La categoria non può superare 50 caratteri." }, { status: 400 });
+    const context = requestedCategory ? `category=${requestedCategory}` : "";
+    const signedParams = [context ? `context=${context}` : "", `folder=${folder}`, `timestamp=${timestamp}`].filter(Boolean).join("&");
+    const signature = await digest("SHA-1", `${signedParams}${apiSecret}`);
+    return Response.json({ signature, timestamp, folder, apiKey, context });
   } catch {
     return Response.json({ error: "Richiesta non valida" }, { status: 400 });
   }
