@@ -147,7 +147,7 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 <button onclick="uploadPhotos()">Carica fotografie</button>
 <button onclick="logout()">Esci</button>
 <p id="uploadMessage"></p>
-<div id="categoryManager" class="category-admin" hidden><h3>Gestione categorie</h3><div id="categoryList"></div><p class="category-note">Le categorie vengono mantenute attraverso le fotografie a cui sono assegnate. Eliminando una categoria, le foto resteranno online in “Senza categoria”.</p></div>
+<div id="categoryManager" class="category-admin" hidden><h3>Gestione categorie</h3><div id="categoryList"></div><p class="category-note">Le categorie non modificano mai da sole le fotografie. Per rimuovere una categoria, cambia manualmente la categoria di ogni foto associata: quando non resteranno più foto, la categoria scomparirà. Le fotografie non verranno mai spostate automaticamente.</p></div>
 </div>
 </section>
 <div id="photoLightbox" class="photo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ingrandita">
@@ -258,8 +258,7 @@ function refreshCategoryControls(){
   const row=document.createElement("div");row.className="category-row";
   const label=document.createElement("span");label.textContent=category;
   const rename=document.createElement("button");rename.type="button";rename.textContent="Rinomina";rename.addEventListener("click",()=>renameCategory(category));
-  const remove=document.createElement("button");remove.type="button";remove.textContent="Elimina";remove.addEventListener("click",()=>removeCategory(category));
-  row.append(label,rename,remove);list.appendChild(row);
+  row.append(label,rename);list.appendChild(row);
  });
  if(!managed.length){const p=document.createElement("p");p.className="category-note";p.textContent="Le categorie compariranno qui quando caricherai le prime fotografie.";list.appendChild(p);}
 }
@@ -310,15 +309,11 @@ async function renameCategory(oldName){
  const newName=prompt("Nuovo nome per la categoria “"+oldName+"”:",oldName);if(newName===null)return;
  const clean=newName.trim();if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");return;}
  if(clean===oldName)return;
+ if(galleryPhotos.some(p=>(p.category||"").trim()===clean)){alert("Esiste già una categoria con questo nome. Scegli un nome diverso.");return;}
  const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===oldName);
+ if(!confirm("Confermi di rinominare “"+oldName+"” in “"+clean+"” per "+photos.length+" fotografie? Nessuna fotografia verrà eliminata."))return;
  try{for(const photo of photos)await categoryRequest(photo.name,clean);await loadGallery();}
- catch(e){alert("Non è stato possibile completare la rinomina: "+e.message+" Ricarica la pagina per verificare le foto aggiornate.");}
-}
-async function removeCategory(category){
- if(!confirm("Eliminare la categoria “"+category+"”? Le fotografie non verranno eliminate: saranno spostate in “Senza categoria”."))return;
- const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===category);
- try{for(const photo of photos)await categoryRequest(photo.name,"");await loadGallery();}
- catch(e){alert("Non è stato possibile completare l'operazione: "+e.message+" Ricarica la pagina per verificare le foto aggiornate.");}
+ catch(e){alert("La rinomina potrebbe essere rimasta parziale. Nessuna fotografia è stata eliminata. Ricarica la pagina e controlla le categorie: "+e.message);}
 }
 
 async function login(){
@@ -435,7 +430,13 @@ async function uploadPhotos(){
    });
    if(!result.ok) throw new Error("Errore durante il caricamento");
    const uploaded=await result.json();
-   await categoryRequest(uploaded.public_id,category==="Senza categoria"?"":category);
+   if(category && category!=="Senza categoria"){
+    try{await categoryRequest(uploaded.public_id,category);}
+    catch(categoryError){
+     await loadGallery();
+     throw new Error("La fotografia è stata caricata e non è stata eliminata, ma non è stato possibile assegnarle la categoria. Puoi assegnarla manualmente dall'Area riservata. Dettaglio: "+categoryError.message);
+    }
+   }
   }
   message.textContent="Fotografie caricate!";
   document.getElementById("photos").value="";
