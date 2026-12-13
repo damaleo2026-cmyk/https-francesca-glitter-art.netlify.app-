@@ -88,6 +88,20 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 .category-tools select,.category-tools input,.category-row select{padding:10px;border:1px solid #d9cbd3;border-radius:4px;background:#fff;color:#403640;max-width:100%}
 .category-note{font:12px Arial,sans-serif;color:#796b75;line-height:1.5}
 @media(max-width:600px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.category-title{font-size:23px}}
+
+/* Catalogo a cartelle: una scheda per categoria e una vista separata per le foto */
+#gallery.category-home{display:block}
+.folder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+.folder-card{display:block;width:100%;padding:0 0 15px;background:#fff;color:#604b5b;border:1px solid #e8dfe4;border-radius:7px;overflow:hidden;text-align:left;cursor:pointer;box-shadow:0 5px 18px rgba(65,45,58,.06)}
+.folder-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#f5eff2}
+.folder-card strong{display:block;padding:12px 13px 4px;font:normal 20px Georgia,serif;color:#604b5b}
+.folder-card span{display:block;padding:0 13px;color:#81727c;font:12px Arial,sans-serif}
+.category-view{grid-column:1/-1}
+.category-back{display:inline-block;margin:4px 0 14px;padding:10px 15px;background:#604b5b;color:#fff;border:0;border-radius:4px;font:13px Arial,sans-serif;cursor:pointer}
+.category-view-title{font:normal clamp(24px,5vw,32px) Georgia,serif;color:#76596c;text-align:center;margin:8px 0 20px;padding-bottom:12px;border-bottom:1px solid #e5d7df}
+.photo-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+@media(max-width:600px){.folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.folder-card strong{font-size:16px;padding:9px 9px 4px}.folder-card span{padding:0 9px;font-size:11px}.photo-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+
 </style>
 </head>
 <body>
@@ -169,6 +183,7 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 const cloudName="qboeanyu";
 const gallery=document.getElementById("gallery");
 let galleryPhotos=[];
+let activeCategory = null;
 let currentPhotoIndex=0;
 let zoomLevel=1;
 const lightbox=document.getElementById("photoLightbox");
@@ -262,53 +277,75 @@ function refreshCategoryControls(){
  });
  if(!managed.length){const p=document.createElement("p");p.className="category-note";p.textContent="Le categorie compariranno qui quando caricherai le prime fotografie.";list.appendChild(p);}
 }
+function renderPhotoCard(photo,index,categories){
+ const card=document.createElement("div");card.className="card";
+ const open=document.createElement("button");open.type="button";open.className="photo-open";open.setAttribute("aria-label","Ingrandisci la fotografia "+(index+1));open.addEventListener("click",()=>openLightbox(index));
+ const frame=document.createElement("span");frame.className="photo-frame";const img=document.createElement("img");img.src=thumbnailUrl(photo.url);img.alt="Creazione artigianale Francesca Glitter Art";img.loading="lazy";img.decoding="async";frame.appendChild(img);open.appendChild(frame);
+ const caption=document.createElement("p");caption.className="card-description";caption.textContent=photo.description||"";caption.hidden=!photo.description;card.append(open,caption);
+ if(sessionStorage.getItem("gallery_token")){
+  const editor=document.createElement("textarea");editor.className="description-editor";editor.maxLength=1000;editor.placeholder="Aggiungi una descrizione a questo prodotto (facoltativa)";editor.value=photo.description||"";editor.setAttribute("aria-label","Descrizione del prodotto");
+  const save=document.createElement("button");save.type="button";save.className="save-description";save.textContent="Salva descrizione";const status=document.createElement("span");status.className="description-status";save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));card.append(editor,save,status);
+  const catLabel=document.createElement("label");catLabel.className="category-note";catLabel.textContent="Categoria della fotografia";
+  const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});
+  const createOption=document.createElement("option");createOption.value="__create_new_category__";createOption.textContent="+ Crea nuova categoria…";catSelect.appendChild(createOption);catSelect.value=photo.category||"Senza categoria";
+  let previousCategory=catSelect.value;
+  catSelect.addEventListener("change",()=>{
+   if(catSelect.value!=="__create_new_category__"){previousCategory=catSelect.value;return;}
+   const entered=prompt("Nome della nuova categoria (massimo 50 caratteri):");
+   if(entered===null){catSelect.value=previousCategory;return;}
+   const clean=entered.trim();
+   if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");catSelect.value=previousCategory;return;}
+   const existing=categories.find(name=>name.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it"));
+   if(existing){alert("Questa categoria esiste già. Selezionala dall'elenco.");catSelect.value=existing;previousCategory=existing;return;}
+   let option=[...catSelect.options].find(item=>item.value===clean);
+   if(!option){option=document.createElement("option");option.value=clean;option.textContent=clean;catSelect.insertBefore(option,createOption);}
+   catSelect.value=clean;previousCategory=clean;
+  });
+  const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));card.append(catLabel,catSelect,catSave);
+  const remove=document.createElement("button");remove.type="button";remove.className="delete-photo";remove.textContent="Elimina";remove.addEventListener("click",()=>deletePhoto(photo.name,remove));card.appendChild(remove);
+ }
+ return card;
+}
+function renderGalleryView(){
+ gallery.innerHTML="";
+ const categories=getCategories();
+ if(activeCategory===null){
+  gallery.classList.add("category-home");
+  const folders=document.createElement("div");folders.className="folder-grid";
+  categories.forEach(category=>{
+   const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===category);
+   if(!photos.length)return;
+   const folder=document.createElement("button");folder.type="button";folder.className="folder-card";
+   const cover=document.createElement("img");cover.src=thumbnailUrl(photos[0].url);cover.alt="Anteprima categoria "+category;cover.loading="lazy";
+   const name=document.createElement("strong");name.textContent=category;
+   const count=document.createElement("span");count.textContent=photos.length+" "+(photos.length===1?"fotografia":"fotografie");
+   folder.append(cover,name,count);folder.addEventListener("click",()=>{activeCategory=category;renderGalleryView();});
+   folders.appendChild(folder);
+  });
+  if(!folders.children.length){gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";return;}
+  gallery.appendChild(folders);
+  return;
+ }
+ gallery.classList.remove("category-home");
+ const photos=galleryPhotos.map((photo,index)=>({photo,index})).filter(item=>(item.photo.category||"Senza categoria")===activeCategory);
+ if(!photos.length){activeCategory=null;renderGalleryView();return;}
+ const view=document.createElement("div");view.className="category-view";
+ const back=document.createElement("button");back.type="button";back.className="category-back";back.textContent="← Tutte le categorie";back.addEventListener("click",()=>{activeCategory=null;renderGalleryView();});
+ const heading=document.createElement("h3");heading.className="category-view-title";heading.textContent=activeCategory;
+ const grid=document.createElement("div");grid.className="photo-list";
+ photos.forEach(item=>grid.appendChild(renderPhotoCard(item.photo,item.index,categories)));
+ view.append(back,heading,grid);gallery.appendChild(view);
+}
 async function loadGallery(){
  try{
   const response=await fetch("/api/gallery");
   if(!response.ok) throw new Error();
   const data=await response.json();
   galleryPhotos=Array.isArray(data.photos)?data.photos:[];
-  gallery.innerHTML="";
   refreshCategoryControls();
-  if(!galleryPhotos.length){gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";return;}
-  const categories=getCategories();
-  categories.forEach(category=>{
-   const section=document.createElement("div");section.className="category-section";
-   const heading=document.createElement("h3");heading.className="category-title";heading.textContent=category;
-   const grid=document.createElement("div");grid.className="category-grid";
-   galleryPhotos.forEach((photo,index)=>{
-    if((photo.category||"Senza categoria")!==category)return;
-    const card=document.createElement("div");card.className="card";
-    const open=document.createElement("button");open.type="button";open.className="photo-open";open.setAttribute("aria-label","Ingrandisci la fotografia "+(index+1));open.addEventListener("click",()=>openLightbox(index));
-    const frame=document.createElement("span");frame.className="photo-frame";const img=document.createElement("img");img.src=thumbnailUrl(photo.url);img.alt="Creazione artigianale Francesca Glitter Art";img.loading="lazy";img.decoding="async";frame.appendChild(img);open.appendChild(frame);
-    const caption=document.createElement("p");caption.className="card-description";caption.textContent=photo.description||"";caption.hidden=!photo.description;card.append(open,caption);
-    if(sessionStorage.getItem("gallery_token")){
-     const editor=document.createElement("textarea");editor.className="description-editor";editor.maxLength=1000;editor.placeholder="Aggiungi una descrizione a questo prodotto (facoltativa)";editor.value=photo.description||"";editor.setAttribute("aria-label","Descrizione del prodotto");
-     const save=document.createElement("button");save.type="button";save.className="save-description";save.textContent="Salva descrizione";const status=document.createElement("span");status.className="description-status";save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));card.append(editor,save,status);
-     const catLabel=document.createElement("label");catLabel.className="category-note";catLabel.textContent="Categoria della fotografia";
-     const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});
-     const createOption=document.createElement("option");createOption.value="__create_new_category__";createOption.textContent="+ Crea nuova categoria…";catSelect.appendChild(createOption);
-     catSelect.value=photo.category||"Senza categoria";
-     let previousCategory=catSelect.value;
-     catSelect.addEventListener("change",()=>{
-      if(catSelect.value!=="__create_new_category__"){previousCategory=catSelect.value;return;}
-      const entered=prompt("Nome della nuova categoria (massimo 50 caratteri):");
-      if(entered===null){catSelect.value=previousCategory;return;}
-      const clean=entered.trim();
-      if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");catSelect.value=previousCategory;return;}
-      const existing=categories.find(name=>name.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it"));
-      if(existing){alert("Questa categoria esiste già. Selezionala dall'elenco.");catSelect.value=existing;previousCategory=existing;return;}
-      let option=[...catSelect.options].find(item=>item.value===clean);
-      if(!option){option=document.createElement("option");option.value=clean;option.textContent=clean;catSelect.insertBefore(option,createOption);}
-      catSelect.value=clean;previousCategory=clean;
-     });
-     const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));card.append(catLabel,catSelect,catSave);
-     const remove=document.createElement("button");remove.type="button";remove.className="delete-photo";remove.textContent="Elimina";remove.addEventListener("click",()=>deletePhoto(photo.name,remove));card.appendChild(remove);
-    }
-    grid.appendChild(card);
-   });
-   if(grid.children.length){section.append(heading,grid);gallery.appendChild(section);}
-  });
+  if(!galleryPhotos.length){activeCategory=null;gallery.classList.remove("category-home");gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";return;}
+  if(activeCategory!==null&&!getCategories().includes(activeCategory))activeCategory=null;
+  renderGalleryView();
  }catch(e){gallery.innerHTML="<p>Fotografie momentaneamente non disponibili.</p>";}
 }
 async function updatePhotoCategory(publicId,category,button){
