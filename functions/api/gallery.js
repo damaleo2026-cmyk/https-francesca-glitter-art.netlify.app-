@@ -36,6 +36,7 @@ export async function onRequestGet({ env }) {
         url: photo.secure_url,
         name: photo.public_id,
         description: photo.context?.custom?.description || photo.context?.description || "",
+        category: photo.context?.custom?.category || "",
         date: photo.created_at
       }))
     }, { headers: { "Cache-Control": "no-cache" } });
