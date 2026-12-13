@@ -298,21 +298,12 @@ function renderPhotoCard(photo,index,categories){
   const save=document.createElement("button");save.type="button";save.className="save-description";save.textContent="Salva descrizione";const status=document.createElement("span");status.className="description-status";save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));card.append(editor,save,status);
   const catLabel=document.createElement("label");catLabel.className="category-note";catLabel.textContent="Categoria della fotografia";
   const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});
-  const createOption=document.createElement("option");createOption.value="__create_new_category__";createOption.textContent="+ Crea nuova categoria…";catSelect.appendChild(createOption);catSelect.value=photo.category||"Senza categoria";
-  let previousCategory=catSelect.value;
-  catSelect.addEventListener("change",()=>{
-   if(catSelect.value!=="__create_new_category__"){previousCategory=catSelect.value;return;}
-   const entered=prompt("Nome della nuova categoria (massimo 50 caratteri):");
-   if(entered===null){catSelect.value=previousCategory;return;}
-   const clean=entered.trim();
-   if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");catSelect.value=previousCategory;return;}
-   const existing=categories.find(name=>name.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it"));
-   if(existing){alert("Questa categoria esiste già. Selezionala dall'elenco.");catSelect.value=existing;previousCategory=existing;return;}
-   let option=[...catSelect.options].find(item=>item.value===clean);
-   if(!option){option=document.createElement("option");option.value=clean;option.textContent=clean;catSelect.insertBefore(option,createOption);}
-   catSelect.value=clean;previousCategory=clean;
-  });
-  const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));card.append(catLabel,catSelect,catSave);
+  catSelect.value=photo.category||"Senza categoria";
+  const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));
+  const newCatInput=document.createElement("input");newCatInput.type="text";newCatInput.maxLength=50;newCatInput.placeholder="Oppure scrivi una nuova categoria";newCatInput.className="category-tools";newCatInput.style.width="100%";newCatInput.style.marginTop="9px";
+  const newCatSave=document.createElement("button");newCatSave.type="button";newCatSave.textContent="Crea e assegna";newCatSave.addEventListener("click",()=>createAndAssignPhotoCategory(photo.name,newCatInput.value,newCatSave,newCatInput));
+  const catStatus=document.createElement("span");catStatus.className="description-status";
+  card.append(catLabel,catSelect,catSave,newCatInput,newCatSave,catStatus);
   const remove=document.createElement("button");remove.type="button";remove.className="delete-photo";remove.textContent="Elimina";remove.addEventListener("click",()=>deletePhoto(photo.name,remove));card.appendChild(remove);
  }
  return card;
@@ -367,6 +358,17 @@ async function updatePhotoCategory(publicId,category,button){
 async function categoryRequest(publicId,category){
  const response=await fetch("/api/update-photo-category",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionStorage.getItem("gallery_token")},body:JSON.stringify({publicId,category})});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Impossibile aggiornare la categoria");return data;
+}
+async function createAndAssignPhotoCategory(publicId,value,button,input){
+ const category=value.trim();
+ const status=button.nextElementSibling;
+ if(!category||category.length>50){status.textContent="Inserisci un nome da 1 a 50 caratteri.";return;}
+ const existing=getCategories().find(name=>name.toLocaleLowerCase("it")===category.toLocaleLowerCase("it"));
+ if(existing&&existing!==category){status.textContent="Questa categoria esiste già: selezionala dal menu.";return;}
+ button.disabled=true;button.textContent="Salvataggio…";status.textContent="";
+ try{await categoryRequest(publicId,category);status.textContent="Categoria creata e assegnata.";await loadGallery();}
+ catch(error){status.textContent="Non è stato possibile salvare: "+error.message;}
+ finally{button.disabled=false;button.textContent="Crea e assegna";}
 }
 async function renameCategory(oldName){
  const newName=prompt("Nuovo nome per la categoria “"+oldName+"”:",oldName);if(newName===null)return;
