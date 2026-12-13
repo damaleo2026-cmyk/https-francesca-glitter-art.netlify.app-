@@ -40,13 +40,14 @@ export async function onRequestPost({ request, env }) {
     const belongsToGallery = current.asset_folder === "francesca_glitter" ||
       (typeof current.public_id === "string" && current.public_id.startsWith("francesca_glitter/"));
     if (!belongsToGallery) return Response.json({ error: "La fotografia non appartiene alla galleria Francesca Glitter Art." }, { status: 403 });
-    const context = { ...(current.context?.custom || {}) };
-    if (category) context.category = category; else delete context.category;
-    const escapeValue = value => String(value).replaceAll("\\", "\\\\").replaceAll("|", "\\|");
-    const contextString = Object.entries(context).map(([k, v]) => k + "=" + escapeValue(v)).join("|");
-    const form = new URLSearchParams({ context: contextString });
+    // Usa l'endpoint Cloudinary dedicato al contesto: l'endpoint
+    // /resources/... non serve per scrivere i metadati contestuali.
+    const form = new URLSearchParams();
+    form.set("command", "add");
+    form.set("context", "category=" + category.replaceAll("\\", "\\\\").replaceAll("|", "\\|"));
+    form.append("public_ids[]", publicId);
     const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodedPublicId}`,
+      `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/context`,
       { method: "POST", headers: { "Authorization": "Basic " + credentials, "Content-Type": "application/x-www-form-urlencoded" }, body: form }
     );
     const result = await response.json();
