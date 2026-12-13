@@ -504,6 +504,10 @@ async function uploadPhotos(){
    if(!result.ok){let detail="";try{const errorData=await result.json();detail=errorData.error?.message||"";}catch(e){}throw new Error(detail||"Errore durante il caricamento di "+file.name);}
    const uploaded=await result.json();
    uploadedCount++;
+   if(category&&category!=="Senza categoria"){
+    try{await categoryRequest(uploaded.public_id,category);}
+    catch(categoryError){throw new Error("La foto "+file.name+" è stata caricata ma la categoria non è stata salvata. La fotografia è al sicuro: puoi assegnarle la categoria manualmente. "+categoryError.message);}
+   }
   }
   message.textContent=uploadedCount+" "+(uploadedCount===1?"fotografia caricata":"fotografie caricate")+" correttamente!";
   input.value="";
