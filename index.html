@@ -239,6 +239,7 @@ catch(e){setGalleryFit("contain");}
 
 function getCategories(){
  const names=[...new Set(galleryPhotos.map(p=>(p.category||"").trim()).filter(Boolean))];
+ if(galleryPhotos.some(p=>!(p.category||"").trim()))names.push("Senza categoria");
  return names.sort((a,b)=>a.localeCompare(b,"it"));
 }
 function refreshCategoryControls(){
