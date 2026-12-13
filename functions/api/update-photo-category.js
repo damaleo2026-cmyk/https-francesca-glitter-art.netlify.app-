@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const publicId = body.publicId;
     const category = typeof body.category === "string" ? body.category.trim() : null;
-    if (typeof publicId !== "string" || !publicId.startsWith("francesca_glitter/") || publicId.length > 500) {
+    if (typeof publicId !== "string" || !publicId.trim() || publicId.length > 500) {
       return Response.json({ error: "Fotografia non valida." }, { status: 400 });
     }
     if (category === null || category.length > 50) return Response.json({ error: "La categoria non può superare 50 caratteri." }, { status: 400 });
@@ -34,6 +34,11 @@ export async function onRequestPost({ request, env }) {
     const currentResponse = await fetch(resourceUrl, { headers: { "Authorization": "Basic " + credentials } });
     const current = await currentResponse.json();
     if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile leggere i dati della fotografia." }, { status: 502 });
+    // Cloudinary può usare cartelle dinamiche: in quel caso public_id non contiene
+    // il nome della cartella. Verifichiamo quindi la cartella reale della risorsa.
+    const belongsToGallery = current.asset_folder === "francesca_glitter" ||
+      (typeof current.public_id === "string" && current.public_id.startsWith("francesca_glitter/"));
+    if (!belongsToGallery) return Response.json({ error: "La fotografia non appartiene alla galleria Francesca Glitter Art." }, { status: 403 });
     const context = { ...(current.context?.custom || {}) };
     if (category) context.category = category; else delete context.category;
     const escapeValue = value => String(value).replaceAll("\\", "\\\\").replaceAll("|", "\\|");
