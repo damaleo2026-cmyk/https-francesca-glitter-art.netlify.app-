@@ -286,7 +286,22 @@ async function loadGallery(){
      const editor=document.createElement("textarea");editor.className="description-editor";editor.maxLength=1000;editor.placeholder="Aggiungi una descrizione a questo prodotto (facoltativa)";editor.value=photo.description||"";editor.setAttribute("aria-label","Descrizione del prodotto");
      const save=document.createElement("button");save.type="button";save.className="save-description";save.textContent="Salva descrizione";const status=document.createElement("span");status.className="description-status";save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));card.append(editor,save,status);
      const catLabel=document.createElement("label");catLabel.className="category-note";catLabel.textContent="Categoria della fotografia";
-     const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});catSelect.value=photo.category||"Senza categoria";
+     const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});
+     const createOption=document.createElement("option");createOption.value="__create_new_category__";createOption.textContent="+ Crea nuova categoria…";catSelect.appendChild(createOption);
+     catSelect.value=photo.category||"Senza categoria";
+     let previousCategory=catSelect.value;
+     catSelect.addEventListener("change",()=>{
+      if(catSelect.value!=="__create_new_category__"){previousCategory=catSelect.value;return;}
+      const entered=prompt("Nome della nuova categoria (massimo 50 caratteri):");
+      if(entered===null){catSelect.value=previousCategory;return;}
+      const clean=entered.trim();
+      if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");catSelect.value=previousCategory;return;}
+      const existing=categories.find(name=>name.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it"));
+      if(existing){alert("Questa categoria esiste già. Selezionala dall'elenco.");catSelect.value=existing;previousCategory=existing;return;}
+      let option=[...catSelect.options].find(item=>item.value===clean);
+      if(!option){option=document.createElement("option");option.value=clean;option.textContent=clean;catSelect.insertBefore(option,createOption);}
+      catSelect.value=clean;previousCategory=clean;
+     });
      const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));card.append(catLabel,catSelect,catSave);
      const remove=document.createElement("button");remove.type="button";remove.className="delete-photo";remove.textContent="Elimina";remove.addEventListener("click",()=>deletePhoto(photo.name,remove));card.appendChild(remove);
     }
