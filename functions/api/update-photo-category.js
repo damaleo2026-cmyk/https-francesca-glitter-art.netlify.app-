@@ -35,8 +35,8 @@ export async function onRequestPost({ request, env }) {
     const current = await currentResponse.json();
     if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile leggere i dati della fotografia." }, { status: 502 });
     const context = { ...(current.context?.custom || {}) };
-    context.category = category;
-    const escapeValue = value => String(value).replace(/\\\\/g, "\\\\\\\\").replace(/\\|/g, "\\\\|");
+    if (category) context.category = category; else delete context.category;
+    const escapeValue = value => String(value).replaceAll("\\\\", "\\\\\\\\").replaceAll("|", "\\\\|");
     const contextString = Object.entries(context).map(([k, v]) => k + "=" + escapeValue(v)).join("|");
     const form = new URLSearchParams({ context: contextString });
     const response = await fetch(
