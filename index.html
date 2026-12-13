@@ -102,6 +102,15 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 .photo-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
 @media(max-width:600px){.folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.folder-card strong{font-size:16px;padding:9px 9px 4px}.folder-card span{padding:0 9px;font-size:11px}.photo-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 
+
+/* Caricamento fotografie ottimizzato per smartphone */
+.phone-photo-picker{display:block;width:100%;max-width:430px;box-sizing:border-box;margin:18px auto 10px;padding:17px 18px;border-radius:8px;background:#604b5b;color:#fff;text-align:center;font:600 16px Arial,sans-serif;cursor:pointer;touch-action:manipulation}
+.phone-photo-picker:active{opacity:.86}
+.selected-photos{max-width:430px;margin:8px auto 16px;padding:10px 12px;border:1px solid #e4d7de;border-radius:7px;background:#fff;color:#6d5b68;font:14px/1.5 Arial,sans-serif;overflow-wrap:anywhere}
+#uploadPhotosButton{min-height:50px;min-width:190px;padding:13px 20px;font-size:16px;touch-action:manipulation}
+#photos{display:none}
+@media(max-width:600px){.phone-photo-picker{font-size:16px;padding:18px 12px}.selected-photos{font-size:13px}#uploadArea button{min-height:46px}}
+
 </style>
 </head>
 <body>
@@ -156,9 +165,10 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 
 <div class="category-tools"><label for="uploadCategory">Categoria:</label><select id="uploadCategory"><option value="Senza categoria">Senza categoria</option></select><input id="newCategory" type="text" maxlength="50" placeholder="Oppure crea una categoria"></div>
 <p class="category-note">Scrivi un nuovo nome per creare una categoria, oppure selezionane una già esistente.</p>
-<input id="photos" type="file" accept="image/*" multiple>
-<br>
-<button onclick="uploadPhotos()">Carica fotografie</button>
+<input id="photos" type="file" accept="image/*" multiple hidden>
+<label for="photos" class="phone-photo-picker">＋ Scegli le foto dal telefono</label>
+<p id="selectedPhotos" class="selected-photos" aria-live="polite">Nessuna fotografia selezionata</p>
+<button id="uploadPhotosButton" type="button" onclick="uploadPhotos()">Carica fotografie</button>
 <button onclick="logout()">Esci</button>
 <p id="uploadMessage"></p>
 <div id="categoryManager" class="category-admin" hidden><h3>Gestione categorie</h3><div id="categoryList"></div><p class="category-note">Le categorie non modificano mai da sole le fotografie. Per rimuovere una categoria, cambia manualmente la categoria di ogni foto associata: quando non resteranno più foto, la categoria scomparirà. Le fotografie non verranno mai spostate automaticamente.</p></div>
@@ -452,21 +462,26 @@ async function savePhotoDescription(publicId,description,button,status,caption){
 }
 
 async function uploadPhotos(){
- const files=document.getElementById("photos").files;
+ const input=document.getElementById("photos");
+ const files=Array.from(input.files||[]);
  const message=document.getElementById("uploadMessage");
+ const button=document.getElementById("uploadPhotosButton");
  const typedCategory=document.getElementById("newCategory").value.trim();
  const category=typedCategory||document.getElementById("uploadCategory").value;
  const token=sessionStorage.getItem("gallery_token");
- if(!files.length){message.textContent="Seleziona prima le fotografie.";return;}
- message.textContent="Caricamento in corso...";
+ if(!files.length){message.textContent="Prima scegli una o più fotografie dal telefono.";return;}
+ const allowed=files.filter(file=>file.type.startsWith("image/"));
+ if(allowed.length!==files.length){message.textContent="Seleziona soltanto file immagine.";return;}
+ button.disabled=true;
+ let uploadedCount=0;
+ message.textContent="Preparazione del caricamento...";
  try{
-  for(const file of files){
+  for(let i=0;i<files.length;i++){
+   const file=files[i];
+   message.textContent="Caricamento fotografia "+(i+1)+" di "+files.length+"…";
    const signed=await fetch("/api/sign-upload",{
     method:"POST",
-    headers:{
-     "Content-Type":"application/json",
-     "Authorization":"Bearer "+token
-    },
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
     body:JSON.stringify({timestamp:Math.floor(Date.now()/1000)})
    });
    const signature=await signed.json();
@@ -477,27 +492,34 @@ async function uploadPhotos(){
    form.append("timestamp",signature.timestamp);
    form.append("folder",signature.folder);
    form.append("signature",signature.signature);
-   const result=await fetch("https://api.cloudinary.com/v1_1/"+cloudName+"/image/upload",{
-    method:"POST",body:form
-   });
-   if(!result.ok) throw new Error("Errore durante il caricamento");
+   const result=await fetch("https://api.cloudinary.com/v1_1/"+cloudName+"/image/upload",{method:"POST",body:form});
+   if(!result.ok){let detail="";try{const errorData=await result.json();detail=errorData.error?.message||"";}catch(e){}throw new Error(detail||"Errore durante il caricamento di "+file.name);}
    const uploaded=await result.json();
-   if(category && category!=="Senza categoria"){
+   uploadedCount++;
+   if(category&&category!=="Senza categoria"){
     try{await categoryRequest(uploaded.public_id,category);}
-    catch(categoryError){
-     await loadGallery();
-     throw new Error("La fotografia è stata caricata e non è stata eliminata, ma non è stato possibile assegnarle la categoria. Puoi assegnarla manualmente dall'Area riservata. Dettaglio: "+categoryError.message);
-    }
+    catch(categoryError){throw new Error("La foto "+file.name+" è stata caricata ma non assegnata alla categoria. È al sicuro: puoi classificarla manualmente. "+categoryError.message);}
    }
   }
-  message.textContent="Fotografie caricate!";
-  document.getElementById("photos").value="";
+  message.textContent=uploadedCount+" "+(uploadedCount===1?"fotografia caricata":"fotografie caricate")+" correttamente!";
+  input.value="";
+  document.getElementById("selectedPhotos").textContent="Nessuna fotografia selezionata";
   document.getElementById("newCategory").value="";
   await loadGallery();
  }catch(e){
-  message.textContent=e.message;
+  message.textContent=(uploadedCount?uploadedCount+" fotografie caricate. ":"")+"Caricamento interrotto: "+e.message+" Le fotografie già caricate non sono state eliminate.";
+  await loadGallery();
+ }finally{
+  button.disabled=false;
  }
 }
+document.getElementById("photos").addEventListener("change",function(){
+ const files=Array.from(this.files||[]);
+ const summary=document.getElementById("selectedPhotos");
+ if(!files.length){summary.textContent="Nessuna fotografia selezionata";return;}
+ const names=files.slice(0,4).map(file=>file.name).join(" · ");
+ summary.textContent=files.length+" "+(files.length===1?"fotografia selezionata":"fotografie selezionate")+(names?" — "+names:"")+(files.length>4?" e altre "+(files.length-4):"");
+});
 
 if(sessionStorage.getItem("gallery_token")) showUpload();
 loadGallery();
