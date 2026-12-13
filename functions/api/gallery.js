@@ -14,7 +14,7 @@ export async function onRequestGet({ env }) {
         expression: "asset_folder=francesca_glitter",
         sort_by: [{ created_at: "desc" }],
         max_results: 100,
-        with_field: ["context"]
+        with_field: "context"
       })
     });
     if (!response.ok) {
