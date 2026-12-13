@@ -168,8 +168,8 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 <button type="button" id="fitCover" aria-pressed="false">Riempi riquadro</button>
 </div>
 
-<div class="category-tools"><label for="uploadCategory">Categoria:</label><select id="uploadCategory"><option value="Senza categoria">Senza categoria</option></select><input id="newCategory" type="text" maxlength="50" placeholder="Oppure crea una categoria"></div>
-<p class="category-note">Scrivi un nuovo nome per creare una categoria, oppure selezionane una già esistente.</p>
+<div class="category-tools"><label for="uploadCategory">Categoria:</label><select id="uploadCategory"><option value="Senza categoria">Senza categoria</option></select><input id="newCategory" type="text" maxlength="50" placeholder="Nome nuova categoria (facoltativo)"></div>
+<p class="category-note">Se scrivi un nuovo nome, verrà mostrato anche nel menu e sarà creato e assegnato alle fotografie quando premi “Carica fotografie”. Per usare una categoria esistente, selezionala dal menu.</p>
 <input id="photos" type="file" accept="image/*" multiple hidden>
 <label for="photos" class="phone-photo-picker">＋ Scegli le foto dal telefono</label>
 <p id="selectedPhotos" class="selected-photos" aria-live="polite">Nessuna fotografia selezionata</p>
@@ -520,6 +520,27 @@ async function uploadPhotos(){
   button.disabled=false;
  }
 }
+const newCategoryInput=document.getElementById("newCategory");
+newCategoryInput.addEventListener("input",function(){
+ const select=document.getElementById("uploadCategory");
+ const name=this.value.trim();
+ const temporaryOptions=Array.from(select.options).filter(option=>option.dataset.temporaryCategory==="true");
+ if(!name){
+  temporaryOptions.forEach(option=>option.remove());
+  if(!Array.from(select.options).some(option=>option.value===select.value))select.value="Senza categoria";
+  return;
+ }
+ let option=Array.from(select.options).find(item=>item.value===name);
+ if(!option){
+  option=document.createElement("option");
+  option.value=name;
+  option.textContent=name+" (nuova)";
+  option.dataset.temporaryCategory="true";
+  select.appendChild(option);
+ }
+ select.value=name;
+});
+
 document.getElementById("photos").addEventListener("change",function(){
  const files=Array.from(this.files||[]);
  const summary=document.getElementById("selectedPhotos");
