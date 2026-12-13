@@ -7,39 +7,47 @@ export async function onRequestGet({ env }) {
   }
   try {
     const credentials = btoa(apiKey + ":" + apiSecret);
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/resources/search`, {
-      method: "POST",
-      headers: { "Authorization": "Basic " + credentials, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        expression: "asset_folder=francesca_glitter",
-        sort_by: [{ created_at: "desc" }],
-        max_results: 100,
-        with_field: "context"
-      })
-    });
-    if (!response.ok) {
-      const body = await response.text();
-      let detail = body.slice(0, 300);
-      try {
-        const parsed = JSON.parse(body);
-        detail = parsed.error?.message || parsed.message || detail;
-      } catch {}
-      return Response.json({
-        error: "Cloudinary ha risposto con errore",
-        status: response.status,
-        detail
-      }, { status: 502 });
-    }
-    const data = await response.json();
+    const allResources = [];
+    let nextCursor = "";
+    do {
+      const params = new URLSearchParams({
+        asset_folder: "francesca_glitter",
+        max_results: "500",
+        context: "true"
+      });
+      if (nextCursor) params.set("next_cursor", nextCursor);
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudName}/resources/by_asset_folder?${params.toString()}`,
+        { headers: { "Authorization": "Basic " + credentials } }
+      );
+      if (!response.ok) {
+        const body = await response.text();
+        let detail = body.slice(0, 300);
+        try {
+          const parsed = JSON.parse(body);
+          detail = parsed.error?.message || parsed.message || detail;
+        } catch {}
+        return Response.json({
+          error: "Cloudinary ha risposto con errore",
+          status: response.status,
+          detail
+        }, { status: 502 });
+      }
+      const data = await response.json();
+      allResources.push(...(data.resources || []));
+      nextCursor = data.next_cursor || "";
+    } while (nextCursor);
+
+    allResources.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
     return Response.json({
-      photos: (data.resources || []).map(photo => ({
+      photos: allResources.map(photo => ({
         url: photo.secure_url,
         name: photo.public_id,
         description: photo.context?.custom?.description || photo.context?.description || "",
-        category: photo.context?.custom?.category || "",
+        category: photo.context?.custom?.category || photo.context?.category || "",
         date: photo.created_at
       }))
-    }, { headers: { "Cache-Control": "no-cache" } });
+    }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" } });
   } catch {
     return Response.json({ error: "Errore di collegamento a Cloudinary" }, { status: 500 });
   }
