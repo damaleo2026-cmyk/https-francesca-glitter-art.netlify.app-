@@ -74,6 +74,20 @@ input{padding:12px;max-width:100%;margin:8px}
 #admin{background:#f1eaee;padding:20px;text-align:center}
 #loginArea,#uploadArea{margin:12px auto}
 footer{text-align:center;padding:25px;background:#29252b;color:white}
+
+.category-section{grid-column:1/-1;margin:8px 0 24px}
+.category-title{font-family:Georgia,'Times New Roman',serif;font-size:clamp(23px,4vw,30px);font-weight:normal;letter-spacing:.6px;color:#76596c;text-align:center;margin:24px 0 18px;padding-bottom:10px;border-bottom:1px solid #e5d7df}
+.category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.category-admin{max-width:760px;margin:18px auto;padding:16px;background:#fff;border:1px solid #e4d7de;border-radius:6px}
+.category-admin h3{font:normal 20px Georgia,serif;color:#76596c;margin:5px 0 12px}
+.category-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #f0e9ed}
+.category-row span{font:15px Georgia,serif;color:#604b5b}
+.category-row button,.category-tools button{font:12px Arial,sans-serif;padding:8px 11px;margin:3px}
+.category-tools{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px auto}
+.category-tools label{font:13px Arial,sans-serif;color:#604b5b}
+.category-tools select,.category-tools input,.category-row select{padding:10px;border:1px solid #d9cbd3;border-radius:4px;background:#fff;color:#403640;max-width:100%}
+.category-note{font:12px Arial,sans-serif;color:#796b75;line-height:1.5}
+@media(max-width:600px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.category-title{font-size:23px}}
 </style>
 </head>
 <body>
@@ -126,11 +140,14 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 <button type="button" id="fitCover" aria-pressed="false">Riempi riquadro</button>
 </div>
 
+<div class="category-tools"><label for="uploadCategory">Categoria:</label><select id="uploadCategory"><option value="Senza categoria">Senza categoria</option></select><input id="newCategory" type="text" maxlength="50" placeholder="Oppure crea una categoria"></div>
+<p class="category-note">Scrivi un nuovo nome per creare una categoria, oppure selezionane una già esistente.</p>
 <input id="photos" type="file" accept="image/*" multiple>
 <br>
 <button onclick="uploadPhotos()">Carica fotografie</button>
 <button onclick="logout()">Esci</button>
 <p id="uploadMessage"></p>
+<div id="categoryManager" class="category-admin" hidden><h3>Gestione categorie</h3><div id="categoryList"></div><p class="category-note">Le categorie vengono mantenute attraverso le fotografie a cui sono assegnate. Eliminando una categoria, le foto resteranno online in “Senza categoria”.</p></div>
 </div>
 </section>
 <div id="photoLightbox" class="photo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ingrandita">
@@ -220,6 +237,31 @@ document.addEventListener("keydown",event=>{
 try{setGalleryFit(localStorage.getItem("francesca_gallery_fit")==="cover"?"cover":"contain");}
 catch(e){setGalleryFit("contain");}
 
+function getCategories(){
+ const names=[...new Set(galleryPhotos.map(p=>(p.category||"").trim()).filter(Boolean))];
+ return names.sort((a,b)=>a.localeCompare(b,"it"));
+}
+function refreshCategoryControls(){
+ const select=document.getElementById("uploadCategory");
+ const selected=select.value;
+ const categories=getCategories();
+ select.innerHTML="";
+ [...new Set(["Senza categoria",...categories])].forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);});
+ if([...select.options].some(o=>o.value===selected))select.value=selected;
+ const manager=document.getElementById("categoryManager");
+ const list=document.getElementById("categoryList");
+ list.innerHTML="";
+ const managed=categories.filter(c=>c!=="Senza categoria");
+ manager.hidden=!sessionStorage.getItem("gallery_token");
+ managed.forEach(category=>{
+  const row=document.createElement("div");row.className="category-row";
+  const label=document.createElement("span");label.textContent=category;
+  const rename=document.createElement("button");rename.type="button";rename.textContent="Rinomina";rename.addEventListener("click",()=>renameCategory(category));
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Elimina";remove.addEventListener("click",()=>removeCategory(category));
+  row.append(label,rename,remove);list.appendChild(row);
+ });
+ if(!managed.length){const p=document.createElement("p");p.className="category-note";p.textContent="Le categorie compariranno qui quando caricherai le prime fotografie.";list.appendChild(p);}
+}
 async function loadGallery(){
  try{
   const response=await fetch("/api/gallery");
@@ -227,59 +269,55 @@ async function loadGallery(){
   const data=await response.json();
   galleryPhotos=Array.isArray(data.photos)?data.photos:[];
   gallery.innerHTML="";
-  if(!galleryPhotos.length){
-   gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";
-   return;
-  }
-  galleryPhotos.forEach((photo,index)=>{
-   const card=document.createElement("div");
-   card.className="card";
-   const open=document.createElement("button");
-   open.type="button";
-   open.className="photo-open";
-   open.setAttribute("aria-label","Ingrandisci la fotografia "+(index+1));
-   open.addEventListener("click",()=>openLightbox(index));
-   const frame=document.createElement("span");
-   frame.className="photo-frame";
-   const img=document.createElement("img");
-   img.src=thumbnailUrl(photo.url);
-   img.alt="Creazione artigianale Francesca Glitter Art";
-   img.loading="lazy";
-   img.decoding="async";
-   frame.appendChild(img);
-   open.appendChild(frame);
-   const caption=document.createElement("p");
-   caption.className="card-description";
-   caption.textContent=photo.description || "";
-   caption.hidden=!photo.description;
-   card.append(open,caption);
-   if(sessionStorage.getItem("gallery_token")){
-    const editor=document.createElement("textarea");
-    editor.className="description-editor";
-    editor.maxLength=1000;
-    editor.placeholder="Aggiungi una descrizione a questo prodotto (facoltativa)";
-    editor.value=photo.description || "";
-    editor.setAttribute("aria-label","Descrizione del prodotto");
-    const save=document.createElement("button");
-    save.type="button";
-    save.className="save-description";
-    save.textContent="Salva descrizione";
-    const status=document.createElement("span");
-    status.className="description-status";
-    save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));
-    card.append(editor,save,status);
-    const remove=document.createElement("button");
-    remove.type="button";
-    remove.className="delete-photo";
-    remove.textContent="Elimina";
-    remove.addEventListener("click",()=>deletePhoto(photo.name,remove));
-    card.appendChild(remove);
-   }
-   gallery.appendChild(card);
+  refreshCategoryControls();
+  if(!galleryPhotos.length){gallery.innerHTML="<p>Le nuove fotografie arriveranno presto.</p>";return;}
+  const categories=getCategories();
+  categories.forEach(category=>{
+   const section=document.createElement("div");section.className="category-section";
+   const heading=document.createElement("h3");heading.className="category-title";heading.textContent=category;
+   const grid=document.createElement("div");grid.className="category-grid";
+   galleryPhotos.forEach((photo,index)=>{
+    if((photo.category||"Senza categoria")!==category)return;
+    const card=document.createElement("div");card.className="card";
+    const open=document.createElement("button");open.type="button";open.className="photo-open";open.setAttribute("aria-label","Ingrandisci la fotografia "+(index+1));open.addEventListener("click",()=>openLightbox(index));
+    const frame=document.createElement("span");frame.className="photo-frame";const img=document.createElement("img");img.src=thumbnailUrl(photo.url);img.alt="Creazione artigianale Francesca Glitter Art";img.loading="lazy";img.decoding="async";frame.appendChild(img);open.appendChild(frame);
+    const caption=document.createElement("p");caption.className="card-description";caption.textContent=photo.description||"";caption.hidden=!photo.description;card.append(open,caption);
+    if(sessionStorage.getItem("gallery_token")){
+     const editor=document.createElement("textarea");editor.className="description-editor";editor.maxLength=1000;editor.placeholder="Aggiungi una descrizione a questo prodotto (facoltativa)";editor.value=photo.description||"";editor.setAttribute("aria-label","Descrizione del prodotto");
+     const save=document.createElement("button");save.type="button";save.className="save-description";save.textContent="Salva descrizione";const status=document.createElement("span");status.className="description-status";save.addEventListener("click",()=>savePhotoDescription(photo.name,editor.value,save,status,caption));card.append(editor,save,status);
+     const catLabel=document.createElement("label");catLabel.className="category-note";catLabel.textContent="Categoria della fotografia";
+     const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});catSelect.value=photo.category||"Senza categoria";
+     const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));card.append(catLabel,catSelect,catSave);
+     const remove=document.createElement("button");remove.type="button";remove.className="delete-photo";remove.textContent="Elimina";remove.addEventListener("click",()=>deletePhoto(photo.name,remove));card.appendChild(remove);
+    }
+    grid.appendChild(card);
+   });
+   if(grid.children.length){section.append(heading,grid);gallery.appendChild(section);}
   });
- }catch(e){
-  gallery.innerHTML="<p>Fotografie momentaneamente non disponibili.</p>";
- }
+ }catch(e){gallery.innerHTML="<p>Fotografie momentaneamente non disponibili.</p>";}
+}
+async function updatePhotoCategory(publicId,category,button){
+ button.disabled=true;const old=button.textContent;button.textContent="Salvataggio...";
+ try{await categoryRequest(publicId,category);await loadGallery();}
+ catch(e){alert(e.message);button.disabled=false;button.textContent=old;}
+}
+async function categoryRequest(publicId,category){
+ const response=await fetch("/api/update-photo-category",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionStorage.getItem("gallery_token")},body:JSON.stringify({publicId,category})});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"Impossibile aggiornare la categoria");return data;
+}
+async function renameCategory(oldName){
+ const newName=prompt("Nuovo nome per la categoria “"+oldName+"”:",oldName);if(newName===null)return;
+ const clean=newName.trim();if(!clean||clean.length>50){alert("Inserisci un nome da 1 a 50 caratteri.");return;}
+ if(clean===oldName)return;
+ const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===oldName);
+ try{for(const photo of photos)await categoryRequest(photo.name,clean);await loadGallery();}
+ catch(e){alert("Non è stato possibile completare la rinomina: "+e.message+" Ricarica la pagina per verificare le foto aggiornate.");}
+}
+async function removeCategory(category){
+ if(!confirm("Eliminare la categoria “"+category+"”? Le fotografie non verranno eliminate: saranno spostate in “Senza categoria”."))return;
+ const photos=galleryPhotos.filter(p=>(p.category||"Senza categoria")===category);
+ try{for(const photo of photos)await categoryRequest(photo.name,"");await loadGallery();}
+ catch(e){alert("Non è stato possibile completare l'operazione: "+e.message+" Ricarica la pagina per verificare le foto aggiornate.");}
 }
 
 async function login(){
@@ -368,6 +406,8 @@ async function savePhotoDescription(publicId,description,button,status,caption){
 async function uploadPhotos(){
  const files=document.getElementById("photos").files;
  const message=document.getElementById("uploadMessage");
+ const typedCategory=document.getElementById("newCategory").value.trim();
+ const category=typedCategory||document.getElementById("uploadCategory").value;
  const token=sessionStorage.getItem("gallery_token");
  if(!files.length){message.textContent="Seleziona prima le fotografie.";return;}
  message.textContent="Caricamento in corso...";
@@ -393,9 +433,12 @@ async function uploadPhotos(){
     method:"POST",body:form
    });
    if(!result.ok) throw new Error("Errore durante il caricamento");
+   const uploaded=await result.json();
+   await categoryRequest(uploaded.public_id,category==="Senza categoria"?"":category);
   }
   message.textContent="Fotografie caricate!";
   document.getElementById("photos").value="";
+  document.getElementById("newCategory").value="";
   await loadGallery();
  }catch(e){
   message.textContent=e.message;
