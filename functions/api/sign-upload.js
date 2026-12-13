@@ -32,11 +32,10 @@ export async function onRequestPost({ request, env }) {
     let mismatch = 0;
     for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ supplied.toLowerCase().charCodeAt(i);
     if (mismatch !== 0) return Response.json({ error: "Accesso non autorizzato" }, { status: 401 });
+    const body = await request.json();
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = "francesca_glitter";
-    const requestedCategory = typeof (await request.clone().json().catch(() => ({}))).category === "string"
-      ? (await request.clone().json().catch(() => ({}))).category.trim()
-      : "";
+    const requestedCategory = typeof body.category === "string" ? body.category.trim() : "";
     if (requestedCategory.length > 50) return Response.json({ error: "La categoria non può superare 50 caratteri." }, { status: 400 });
     const context = requestedCategory ? `category=${requestedCategory}` : "";
     const signedParams = [context ? `context=${context}` : "", `folder=${folder}`, `timestamp=${timestamp}`].filter(Boolean).join("&");
