@@ -6,7 +6,7 @@ async function hmac(secret, value) {
 }
 async function validToken(request, secret) {
   const auth = request.headers.get("Authorization") || "";
-  const parts = auth.replace(/^Bearer\\s+/i, "").split(".");
+  const parts = auth.replace(/^Bearer\s+/i, "").split(".");
   const expires = Number(parts[0]);
   const supplied = parts[1] || "";
   if (!expires || Date.now() > expires) return false;
@@ -36,7 +36,7 @@ export async function onRequestPost({ request, env }) {
     if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile leggere i dati della fotografia." }, { status: 502 });
     const context = { ...(current.context?.custom || {}) };
     if (category) context.category = category; else delete context.category;
-    const escapeValue = value => String(value).replaceAll("\\\\", "\\\\\\\\").replaceAll("|", "\\\\|");
+    const escapeValue = value => String(value).replaceAll("\\", "\\\\").replaceAll("|", "\\|");
     const contextString = Object.entries(context).map(([k, v]) => k + "=" + escapeValue(v)).join("|");
     const form = new URLSearchParams({ context: contextString });
     const response = await fetch(
