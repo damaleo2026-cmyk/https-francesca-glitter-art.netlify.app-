@@ -29,8 +29,16 @@ export async function onRequestPost({ request, env }) {
       return Response.json({ error: "Fotografia non valida." }, { status: 400 });
     }
     if (category === null || category.length > 50) return Response.json({ error: "La categoria non può superare 50 caratteri." }, { status: 400 });
-    const form = new URLSearchParams({ context: "category=" + category });
     const credentials = btoa(env.CLOUDINARY_API_KEY + ":" + env.CLOUDINARY_API_SECRET);
+    const resourceUrl = `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodeURIComponent(publicId)}?context=true`;
+    const currentResponse = await fetch(resourceUrl, { headers: { "Authorization": "Basic " + credentials } });
+    const current = await currentResponse.json();
+    if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile leggere i dati della fotografia." }, { status: 502 });
+    const context = { ...(current.context?.custom || {}) };
+    context.category = category;
+    const escapeValue = value => String(value).replace(/\\\\/g, "\\\\\\\\").replace(/\\|/g, "\\\\|");
+    const contextString = Object.entries(context).map(([k, v]) => k + "=" + escapeValue(v)).join("|");
+    const form = new URLSearchParams({ context: contextString });
     const response = await fetch(
       `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodeURIComponent(publicId)}`,
       { method: "POST", headers: { "Authorization": "Basic " + credentials, "Content-Type": "application/x-www-form-urlencoded" }, body: form }
