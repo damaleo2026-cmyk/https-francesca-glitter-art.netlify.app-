@@ -87,6 +87,10 @@ footer{text-align:center;padding:25px;background:#29252b;color:white}
 .category-tools label{font:13px Arial,sans-serif;color:#604b5b}
 .category-tools select,.category-tools input,.category-row select{padding:10px;border:1px solid #d9cbd3;border-radius:4px;background:#fff;color:#403640;max-width:100%}
 .category-note{font:12px Arial,sans-serif;color:#796b75;line-height:1.5}
+.category-create-input{display:block!important;width:100%;box-sizing:border-box;margin:10px 0 7px!important;padding:12px 14px!important;border:1px solid #d9cbd3!important;border-radius:7px!important;background:#fff!important;font:15px Arial,sans-serif!important;color:#403640!important}
+.category-create-button{display:block;width:100%;margin:0 0 12px;padding:12px 14px;border:0;border-radius:7px;background:#604b5b;color:#fff;font:14px Arial,sans-serif;cursor:pointer}
+.category-create-button:disabled{opacity:.6;cursor:wait}
+.description-status{display:block;min-height:18px;margin:5px 0;color:#76596c;font:12px Arial,sans-serif;line-height:1.4}
 @media(max-width:600px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.category-title{font-size:23px}}
 
 /* Catalogo a cartelle: una scheda per categoria e una vista separata per le foto */
@@ -300,8 +304,8 @@ function renderPhotoCard(photo,index,categories){
   const catSelect=document.createElement("select");catSelect.className="category-tools";catSelect.style.width="100%";[...new Set(["Senza categoria",...categories])].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;catSelect.appendChild(o);});
   catSelect.value=photo.category||"Senza categoria";
   const catSave=document.createElement("button");catSave.type="button";catSave.textContent="Salva categoria";catSave.addEventListener("click",()=>updatePhotoCategory(photo.name,catSelect.value,catSave));
-  const newCatInput=document.createElement("input");newCatInput.type="text";newCatInput.maxLength=50;newCatInput.placeholder="Oppure scrivi una nuova categoria";newCatInput.className="category-tools";newCatInput.style.width="100%";newCatInput.style.marginTop="9px";
-  const newCatSave=document.createElement("button");newCatSave.type="button";newCatSave.textContent="Crea e assegna";newCatSave.addEventListener("click",()=>createAndAssignPhotoCategory(photo.name,newCatInput.value,newCatSave,newCatInput));
+  const newCatInput=document.createElement("input");newCatInput.type="text";newCatInput.maxLength=50;newCatInput.placeholder="Nuova categoria (es. Calici e bicchieri)";newCatInput.className="category-tools category-create-input";newCatInput.setAttribute("aria-label","Nome della nuova categoria");
+  const newCatSave=document.createElement("button");newCatSave.type="button";newCatSave.className="category-create-button";newCatSave.textContent="＋ Crea e assegna";newCatSave.addEventListener("click",()=>createAndAssignPhotoCategory(photo.name,newCatInput.value,newCatSave,newCatInput));
   const catStatus=document.createElement("span");catStatus.className="description-status";
   card.append(catLabel,catSelect,catSave,newCatInput,newCatSave,catStatus);
   const remove=document.createElement("button");remove.type="button";remove.className="delete-photo";remove.textContent="Elimina";remove.addEventListener("click",()=>deletePhoto(photo.name,remove));card.appendChild(remove);
@@ -366,7 +370,7 @@ async function createAndAssignPhotoCategory(publicId,value,button,input){
  const existing=getCategories().find(name=>name.toLocaleLowerCase("it")===category.toLocaleLowerCase("it"));
  if(existing&&existing!==category){status.textContent="Questa categoria esiste già: selezionala dal menu.";return;}
  button.disabled=true;button.textContent="Salvataggio…";status.textContent="";
- try{await categoryRequest(publicId,category);status.textContent="Categoria creata e assegnata.";await loadGallery();}
+ try{await categoryRequest(publicId,category);await loadGallery();alert("Perfetto! La categoria “"+category+"” è stata creata e assegnata a questa fotografia.");}
  catch(error){status.textContent="Non è stato possibile salvare: "+error.message;}
  finally{button.disabled=false;button.textContent="Crea e assegna";}
 }
