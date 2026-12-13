@@ -66,7 +66,7 @@ export async function onRequestPost({ request, env }) {
     const paramsToSign = [
       "command=add",
       "context=" + context,
-      "public_ids[]=" + publicId,
+      "public_ids=" + publicId,
       "timestamp=" + timestamp
     ].join("&");
     const signature = await sha1(paramsToSign + env.CLOUDINARY_API_SECRET);
