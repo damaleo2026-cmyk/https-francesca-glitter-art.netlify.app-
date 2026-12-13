@@ -13,7 +13,7 @@ async function hmac(secret, value) {
 
 async function validToken(request, secret) {
   const auth = request.headers.get("Authorization") || "";
-  const parts = auth.replace(/^Bearer\\s+/i, "").split(".");
+  const parts = auth.replace(/^Bearer\s+/i, "").split(".");
   const expires = Number(parts[0]);
   const supplied = parts[1] || "";
   if (!expires || Date.now() > expires) return false;
