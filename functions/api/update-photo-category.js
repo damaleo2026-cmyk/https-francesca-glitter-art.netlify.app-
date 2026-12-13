@@ -30,7 +30,8 @@ export async function onRequestPost({ request, env }) {
     }
     if (category === null || category.length > 50) return Response.json({ error: "La categoria non può superare 50 caratteri." }, { status: 400 });
     const credentials = btoa(env.CLOUDINARY_API_KEY + ":" + env.CLOUDINARY_API_SECRET);
-    const resourceUrl = `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodeURIComponent(publicId)}?context=true`;
+    const encodedPublicId = publicId.split("/").map(encodeURIComponent).join("/");
+    const resourceUrl = `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodedPublicId}?context=true`;
     const currentResponse = await fetch(resourceUrl, { headers: { "Authorization": "Basic " + credentials } });
     const current = await currentResponse.json();
     if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile leggere i dati della fotografia." }, { status: 502 });
@@ -45,7 +46,7 @@ export async function onRequestPost({ request, env }) {
     const contextString = Object.entries(context).map(([k, v]) => k + "=" + escapeValue(v)).join("|");
     const form = new URLSearchParams({ context: contextString });
     const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodeURIComponent(publicId)}`,
+      `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodedPublicId}`,
       { method: "POST", headers: { "Authorization": "Basic " + credentials, "Content-Type": "application/x-www-form-urlencoded" }, body: form }
     );
     const result = await response.json();
