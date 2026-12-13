@@ -474,9 +474,11 @@ async function uploadPhotos(){
  const message=document.getElementById("uploadMessage");
  const button=document.getElementById("uploadPhotosButton");
  const typedCategory=document.getElementById("newCategory").value.trim();
- const category=typedCategory||document.getElementById("uploadCategory").value;
+ const selectedCategory=document.getElementById("uploadCategory").value;
+ const category=typedCategory||selectedCategory;
  const token=sessionStorage.getItem("gallery_token");
  if(!files.length){message.textContent="Prima scegli una o più fotografie dal telefono.";return;}
+ if(!typedCategory&&selectedCategory==="Senza categoria"&&!confirm("Hai lasciato la categoria su “Senza categoria”. Le fotografie saranno pubblicate senza una cartella dedicata. Vuoi continuare?")){message.textContent="Caricamento annullato: scegli una categoria oppure scrivine una nuova.";return;}
  const allowed=files.filter(file=>file.type.startsWith("image/"));
  if(allowed.length!==files.length){message.textContent="Seleziona soltanto file immagine.";return;}
  button.disabled=true;
