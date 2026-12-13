@@ -32,18 +32,21 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const publicId = body.publicId;
     const description = typeof body.description === "string" ? body.description.trim() : null;
-    if (typeof publicId !== "string" || !publicId.startsWith("francesca_glitter/") || publicId.length > 500) {
+    if (typeof publicId !== "string" || !publicId.trim() || publicId.length > 500) {
       return Response.json({ error: "Fotografia non valida." }, { status: 400 });
     }
-    if (description === null || description.length > 1000) {
-      return Response.json({ error: "La descrizione non può superare 1000 caratteri." }, { status: 400 });
-    }
-
     const credentials = btoa(env.CLOUDINARY_API_KEY + ":" + env.CLOUDINARY_API_SECRET);
     const resourceUrl = `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodeURIComponent(publicId)}?context=true`;
     const currentResponse = await fetch(resourceUrl, { headers: { "Authorization": "Basic " + credentials } });
     const current = await currentResponse.json();
-    if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile leggere i dati della fotografia." }, { status: 502 });
+    if (!currentResponse.ok) return Response.json({ error: current.error?.message || "Impossibile verificare la fotografia." }, { status: 502 });
+    const belongsToGallery = current.asset_folder === "francesca_glitter" ||
+      (typeof current.public_id === "string" && current.public_id.startsWith("francesca_glitter/"));
+    if (!belongsToGallery) return Response.json({ error: "La fotografia non appartiene alla galleria Francesca Glitter Art." }, { status: 403 });
+    if (description === null || description.length > 1000) {
+      return Response.json({ error: "La descrizione non può superare 1000 caratteri." }, { status: 400 });
+    }
+
     const context = { ...(current.context?.custom || {}) };
     if (description) context.description = description; else delete context.description;
     const escapeValue = value => String(value).replaceAll("\\", "\\\\").replaceAll("|", "\\|");
