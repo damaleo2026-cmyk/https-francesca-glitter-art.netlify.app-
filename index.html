@@ -354,14 +354,29 @@ async function loadGallery(){
   renderGalleryView();
  }catch(e){gallery.innerHTML="<p>Fotografie momentaneamente non disponibili.</p>";}
 }
+function applyCategoryLocally(publicId,category){
+ const photo=galleryPhotos.find(item=>item.name===publicId);
+ if(photo)photo.category=category;
+ refreshCategoryControls();
+ if(galleryPhotos.length)renderGalleryView();
+}
 async function updatePhotoCategory(publicId,category,button){
  button.disabled=true;const old=button.textContent;button.textContent="Salvataggio...";
- try{await categoryRequest(publicId,category);await loadGallery();}
+ try{
+  const result=await categoryRequest(publicId,category);
+  if(!result.verified)throw new Error("Il server non ha confermato il salvataggio.");
+  applyCategoryLocally(publicId,result.category||"");
+  await loadGallery();
+  button.textContent="Salvata";
+  setTimeout(()=>{button.textContent=old;button.disabled=false;},1400);
+ }
  catch(e){alert(e.message);button.disabled=false;button.textContent=old;}
 }
 async function categoryRequest(publicId,category){
  const response=await fetch("/api/update-photo-category",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionStorage.getItem("gallery_token")},body:JSON.stringify({publicId,category})});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"Impossibile aggiornare la categoria");return data;
+ const data=await response.json();
+ if(!response.ok||data.success!==true||data.verified!==true)throw new Error(data.error||"Il server non ha confermato il salvataggio della categoria.");
+ return data;
 }
 async function createAndAssignPhotoCategory(publicId,value,button,input){
  const category=value.trim();
@@ -370,7 +385,14 @@ async function createAndAssignPhotoCategory(publicId,value,button,input){
  const existing=getCategories().find(name=>name.toLocaleLowerCase("it")===category.toLocaleLowerCase("it"));
  if(existing&&existing!==category){status.textContent="Questa categoria esiste già: selezionala dal menu.";return;}
  button.disabled=true;button.textContent="Salvataggio…";status.textContent="";
- try{await categoryRequest(publicId,category);await loadGallery();alert("Perfetto! La categoria “"+category+"” è stata creata e assegnata a questa fotografia.");}
+ try{
+  const result=await categoryRequest(publicId,category);
+  applyCategoryLocally(publicId,result.category||category);
+  await loadGallery();
+  input.value="";
+  status.textContent="Categoria salvata e verificata.";
+  alert("Perfetto! La categoria “"+category+"” è stata creata e assegnata a questa fotografia.");
+ }
  catch(error){status.textContent="Non è stato possibile salvare: "+error.message;}
  finally{button.disabled=false;button.textContent="Crea e assegna";}
 }
